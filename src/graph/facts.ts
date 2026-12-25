@@ -56,6 +56,7 @@ import {
 import { declaredPaths, loadDeclarations } from "./declarations.ts";
 import { type Attachment, formerNames, loadAttachments, operationMoves } from "./records.ts";
 import type { DeclarationFile } from "./relations.ts";
+import { withoutOuterLines } from "./strip.ts";
 
 const INFRA_DIRS = new Set([".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", ".nox", "dist", "build", ".next", ".nuxt", ".svelte-kit", ".turbo", ".cache", ".parcel-cache", "coverage", ".coverage", "htmlcov", "target", "vendor", ".gradle", ".idea", ".terraform", ".serverless", "Pods", "DerivedData", ".expo"]); // prettier-ignore
 const INFRA_FILES = new PatternSet([".DS_Store", "Thumbs.db", "*.pyc", "*.pyo", "*.swp", "*.log"]);
@@ -238,34 +239,52 @@ export function readConfig(root: string): ProjectConfig {
   }; // prettier-ignore
 }
 
+/** A file of `graph/profiles/` as it was read, once: what is asked about and what is obeyed are the same object. */
+export interface LoadedProfile {
+  /** The name of the file, without its ending. */
+  readonly name: string;
+  /** `null` when it is not a JSON object. */
+  readonly raw: Record<string, unknown> | null;
+}
+
+export function loadProfiles(root: string): LoadedProfile[] {
+  const folder = join(root, "graph", "profiles");
+  if (!existsSync(folder)) return [];
+  const loaded: LoadedProfile[] = [];
+  for (const file of readdirSync(folder).toSorted()) {
+    if (!file.endsWith(".json") || file.startsWith(".")) continue;
+    const path = join(folder, file);
+    if (lstatSync(path).isSymbolicLink() || !lstatSync(path).isFile()) continue;
+    let raw: unknown = null;
+    try {
+      raw = JSON.parse(readFileSync(path, "utf8"));
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    loaded.push({ name: file.slice(0, -5), raw: isRecord(raw) ? raw : null });
+  }
+  return loaded;
+}
+
 export function readProfiles(
   root: string,
   config: ProjectConfig,
   diagnostics: Diagnostic[],
+  loaded: readonly LoadedProfile[] = loadProfiles(root),
 ): ProfileSet {
-  const folder = join(root, "graph", "profiles");
   const profiles: Profile[] = [];
-  if (existsSync(folder))
-    for (const name of readdirSync(folder).toSorted()) {
-      if (!name.endsWith(".json") || name.startsWith(".")) continue;
-      const path = join(folder, name);
-      if (lstatSync(path).isSymbolicLink() || !lstatSync(path).isFile()) continue;
-      try {
-        profiles.push(
-          compileProfile(
-            JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>,
-            name.slice(0, -5),
-          ),
-        );
-      } catch (error) {
-        if (!(error instanceof ProfileError) && !(error instanceof SyntaxError)) throw error;
-        diagnostics.push({
-          code: "profile_invalid",
-          severity: "error",
-          path: `graph/profiles/${name}`,
-          entity: null,
-        });
-      }
+  for (const { name, raw } of loaded)
+    try {
+      if (raw === null) throw new ProfileError(name);
+      profiles.push(compileProfile(raw, name));
+    } catch (error) {
+      if (!(error instanceof ProfileError)) throw error;
+      diagnostics.push({
+        code: "profile_invalid",
+        severity: "error",
+        path: `graph/profiles/${name}.json`,
+        entity: null,
+      });
     }
   const base = config.roots.dossier === "." ? "" : config.roots.dossier;
   return new ProfileSet(profiles, base);
@@ -749,10 +768,14 @@ const words = (text: string) => text.split(/\s+/u).filter(Boolean).length;
 export const computeFacts = (root: string): FolderFacts => readStill((attempt) => computeFactsOnce(root, attempt)); // prettier-ignore
 
 // oxlint-disable-next-line eslint/complexity -- 124, predates the rule; revisit when the function changes
-export function computeFactsOnce(root: string, attempt: Try): FolderFacts {
+export function computeFactsOnce(
+  root: string,
+  attempt: Try,
+  given?: readonly LoadedProfile[],
+): FolderFacts {
   const diagnostics: Diagnostic[] = [];
   const config = readConfig(root);
-  const profiles = readProfiles(root, config, diagnostics);
+  const profiles = readProfiles(root, config, diagnostics, given);
   const readFailed: string[] = [];
   const files = inventory(root, config, profiles, readFailed, attempt);
   const declPaths = [...files].filter(([, e]) => e.excluded === "declarations").map(([p]) => p);
@@ -970,7 +993,7 @@ export function computeFactsOnce(root: string, attempt: Try): FolderFacts {
       let digest: string;
       try {
         const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
-        digest = `cd1:${sha256Hex(normalizeText(text).replace(/^\n+|\n+$/g, ""))}`;
+        digest = `cd1:${sha256Hex(withoutOuterLines(normalizeText(text)))}`;
       } catch {
         digest = `cd1:${createHash("sha256").update(data).digest("hex")}`;
       }

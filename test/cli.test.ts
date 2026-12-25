@@ -1,5 +1,6 @@
 // `remotra CLI`, `remotra init` and `remotra sync`, against a fake `app`. The terminal lines and the exit codes are the
 // CLI's specified ones.
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   closeSync,
@@ -21,6 +22,8 @@ import {
   type FakeApp,
   PROJECT_ID,
   TOKEN,
+  closedOrNot,
+  sayUnproved,
   cli,
   fakeApp,
   removeProject,
@@ -496,10 +499,45 @@ describe("remotra sync", () => {
       expect((await cli(root, ["sync"], env)).exitCode).toBe(EXIT.ok);
       chmodSync(join(root, "dossier/trancada"), 0o000);
       locked.push(join(root, "dossier/trancada"));
-      expect((await cli(root, ["sync"], env)).exitCode).toBe(EXIT.contract);
+      const { closed, told } = closedOrNot(join(root, "dossier/trancada"));
+      expect(closed, `${told}`).toBe(true);
+      expect((await cli(root, ["sync"], env)).exitCode, `${told}`).toBe(EXIT.contract);
       expect(app.received[1]!.body["removed"] ?? []).toEqual([]);
     });
   });
+
+  // the same on Windows, where `chmod` closes nothing: the system's own command does. It has to be started from the system's
+  // own shell: the one of Git gives an administrator a privilege that opens every folder, and the variable says which it is
+  it.runIf(process.platform === "win32" && process.env["REMOTRA_TEST_CLOSED_FOLDER"] === "1")("on Windows, a folder that is closed is said as not read, and nothing of it counts as removed", async (test) => {
+    const root = project({ "dossier/a.md": "a", "dossier/trancada/f.md": SECRET_CONTENT });
+    const closed = join(root, "dossier", "trancada");
+    const icacls = (...args: string[]) => execFileSync("icacls", [closed, ...args], { stdio: "pipe" });
+    await cli(root, ["init"]);
+    app.handle((_body, n) => ({ status: 200, body: { generation: n + 1, part: { upload_id: "u", index: 0, published: true }, accepted: 1, omitted: [], conflicts: [], cli_update: null } })); // prettier-ignore
+    const env = { REMOTRA_API_URL: app.url, REMOTRA_CLI_TOKEN: TOKEN };
+    expect((await cli(root, ["sync"], env)).exitCode).toBe(EXIT.ok);
+    // everyone, by its number: the name changes with the language of the system
+    icacls("/deny", "*S-1-1-0:(OI)(CI)(R)");
+    try {
+      // one red has to be enough to know whose fault it is: every message says whether the folder was closed, and what came out
+      const { closed: isClosed, open, told } = closedOrNot(closed);
+      // a machine that keeps it open proves nothing of the CLI, for or against: said where the run is read, never in silence
+      if (open) {
+        sayUnproved(`a folder closed by Windows is said as not read. ${told}`);
+        test.skip(told);
+      }
+      expect(isClosed, `${told}`).toBe(true);
+      const { stdout } = await cli(root, ["sync", "--json"], env);
+      const batch = app.received[1]?.body;
+      const why = `${told}; the CLI said ${stdout.trim()}; it sent ${JSON.stringify({ removed: batch?.["removed"], warnings: batch?.["warnings"] })}`; // prettier-ignore
+      expect.soft(stdout, why).toContain('"result":"read_failed"');
+      expect.soft(stdout, why).toContain('"read_failed":["dossier/trancada"]');
+      expect.soft(batch, why).toBeDefined();
+      expect.soft(batch?.["removed"] ?? [], why).toEqual([]);
+    } finally {
+      icacls("/remove:d", "*S-1-1-0");
+    }
+  }); // prettier-ignore
 
   it("um arquivo acima de 2 GiB não impede o sync: o digest sai sem ler o arquivo inteiro na memória", async () => {
     const root = project({ "a.md": "a" });

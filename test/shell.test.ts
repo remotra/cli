@@ -313,6 +313,40 @@ describe("what is given", () => {
     expect(await others(404, ["dossier/%2e%2e/secrets.md","dossier%2f..%2fsecrets.md","%2e%2e%2foutside.md","dossier/%252e%252e/secrets.md",], (raw) => ask(server, `/file?path=${raw}`, headers))).toEqual([]); // prettier-ignore
   });
 
+  it("an image of the dossier opens; one that is something else inside, past its limit, a link or in another place does not", async () => {
+    const { server, pass, root } = await served();
+    const get = (path: string, route = "/file") => ask(server, `${route}?path=${encodeURIComponent(path)}`, { origin: APP, "x-remotra-launch": pass }); // prettier-ignore
+    const put = (path: string, bytes: string) => write(root, path, bytes);
+    const GIF = "GIF89a and the rest";
+    put("dossier/x-docs/Foto da loja.GIF", GIF);
+    const whole = await get("dossier/x-docs/Foto da loja.GIF");
+    expect([whole.status, whole.text]).toEqual([200, GIF]);
+    // the panel follows its size and date without the bytes
+    const seen = await get("dossier/x-docs/Foto da loja.GIF", "/changes");
+    expect([seen.status, JSON.parse(seen.text)]).toEqual([200, expect.objectContaining({ size: GIF.length })]); // prettier-ignore
+    expect(seen.text).not.toContain("GIF89a");
+    put("dossier/planted.png", "the words of the person");
+    const planted = await get("dossier/planted.png");
+    expect([planted.status, planted.text.includes("words")]).toEqual([403, false]);
+    put("dossier/large.gif", GIF);
+    truncateSync(join(root, "dossier/large.gif"), 5 * 1024 * 1024 + 1);
+    expect((await get("dossier/large.gif")).status).toBe(413);
+    put("dossier/a.svg", "<svg/>");
+    put("codebase/a.gif", GIF);
+    put("dossier/.hidden/a.gif", GIF);
+    if (!windows) symlinkSync(join(root, "codebase/a.gif"), join(root, "dossier/linked.gif"));
+    for (const path of [
+      "dossier/a.svg",
+      "codebase/a.gif",
+      "dossier/.hidden/a.gif",
+      "dossier/linked.gif",
+    ])
+      // prettier-ignore
+      expect([path, (await get(path)).status]).toEqual([path, 404]);
+    // the listing is of documents alone
+    expect((await ask(server, "/tree", { origin: APP, "x-remotra-launch": pass })).text).not.toMatch(/gif|png/i); // prettier-ignore
+  });
+
   it("the kept copy of a passage opens by its digest; a link, another name and one past its limit do not", async () => {
     const { server, pass, root } = await served();
     const get = (path: string) => ask(server, file(path), { origin: APP, "x-remotra-launch": pass }); // prettier-ignore

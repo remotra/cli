@@ -543,9 +543,9 @@ async function ended(
     rememberApiOrigin(env);
     return done(store, credentials);
   }
-  // the code is good once: when the wait of before is still running, it may have ended the login a moment ago
+  // the code is good once: when the wait of before is still running, it may be ending the login right now
   if (body.code === "unauthorized")
-    for (let look = 0; look < ANOTHER_LOOKS; look += 1) {
+    for (let look = 0; look < LOGIN_LOOKS; look += 1) {
       const saved = await savedLogin(cwd, env, system);
       if (saved && saved.credentials.refresh_token !== before) return done(saved.store, saved.credentials); // prettier-ignore
       await system.sleep(ANOTHER_LOOK_MS);
@@ -579,6 +579,9 @@ export type TokenResult =
 /** How long a refused renewal waits for the one another command may be saving at this moment, when no lock kept them apart. */
 const ANOTHER_LOOKS = 12;
 const ANOTHER_LOOK_MS = 250;
+/** The same for the code of a login waited for twice, which no lock keeps apart: the other may still wait for the answer of
+ * the server, 15 s at most, and then save. */
+const LOGIN_LOOKS = 72;
 
 /**
  * The login is of the machine, and the lock of a sync is of its folder: two commands of two projects may renew at once,

@@ -2,7 +2,11 @@
 // character at both ends, and in a time that grows with the text and not with its square.
 import { describe, expect, it } from "vitest";
 import { parse } from "../src/graph/markdown.ts";
-import { pyRstrip, pyStrip, withoutTags } from "../src/graph/strip.ts";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { prepareFacts } from "../src/graph/outline.ts";
+import { pyRstrip, pyStrip, withoutOuterLines, withoutTags } from "../src/graph/strip.ts";
 
 const SPACE = String.raw`\s\x1c-\x1f\x85`;
 const BOM = "\uFEFF";
@@ -20,6 +24,8 @@ const before = {
   },
   rstrip: (text: string) => text.replace(new RegExp(`[${SPACE}]+$`, "u"), ""),
   tags: (text: string) => text.replace(/<[^>]+>/g, ""),
+  /** Up to 1.0.0. */
+  outerLines: (text: string) => text.replace(/^\n+|\n+$/g, ""),
 };
 /** Texts of these pieces, always the same ones. */
 function* texts(pieces: readonly string[], count: number): Generator<string> {
@@ -44,6 +50,12 @@ describe("the same result as before", () => {
     const pieces = [" ", "\t", "\n", "\r", "\u00a0", "\u0085", "\u001c", "\u2003", "\u200b", BOM, "a", "ação", "😀", "\ud800"]; // prettier-ignore
     const other = [...texts(pieces, 50_000)].filter((text) => pyStrip(text) !== before.strip(text) || pyRstrip(text) !== before.rstrip(text)); // prettier-ignore
     expect(other).toEqual([]);
+  }, 120_000);
+
+  it("for line ends at both ends and in the middle, beside spaces, other line ends and letters", () => {
+    const pieces = ["\n", "\n", "\n\n\n", " ", "\t", "\r", "\r\n", "\u0085", "\u2028", BOM, "a", "ação", "😀", "\ud800"]; // prettier-ignore
+    const every = ["", "\n", "\n\n", "a", "\na", "a\n", ...texts(pieces, 100_000)];
+    expect(every.filter((text) => withoutOuterLines(text) !== before.outerLines(text))).toEqual([]);
   }, 120_000);
 
   it("for tags, whole, empty, open and one inside another", () => {
@@ -71,4 +83,45 @@ describe("a long run in the middle of a line does not hold the command", () => {
     },
     60_000,
   );
+});
+
+const blank = (count: number) => `a{}\n${"\n".repeat(count)}b{}\n`;
+const took = (work: () => unknown) => {
+  const started = performance.now();
+  work();
+  return performance.now() - started;
+};
+
+/** The old expression over a quarter of the lines, on this machine and now: sixteen times less than it would take over all. */
+const measure = () => took(() => before.outerLines(blank(50_000)));
+
+describe("many blank lines in the middle of a file do not hold the command", () => {
+  it("the strip of 200 thousand takes less than the old expression took over a quarter of them", () => {
+    expect(took(() => withoutOuterLines(blank(200_000)))).toBeLessThan(measure());
+  }, 120_000);
+
+  it("and so do the facts of a folder with such a file", () => {
+    const root = mkdtempSync(join(tmpdir(), "remotra-lines-"));
+    try {
+      mkdirSync(join(root, "dossier"));
+      writeFileSync(join(root, "remotra.json"), "{}");
+      writeFileSync(join(root, "dossier", "a.css"), "a{}\n");
+      // what is read once goes first: only the file is in the measure
+      prepareFacts(root);
+      writeFileSync(join(root, "dossier", "a.css"), blank(200_000));
+      expect(took(() => prepareFacts(root))).toBeLessThan(measure() * 2);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("no text of a file goes through the old expression", () => {
+    const folder = join(import.meta.dirname, "..", "src", "graph");
+    const found = readdirSync(folder).filter(
+      (file) =>
+        file.endsWith(".ts") && readFileSync(join(folder, file), "utf8").includes("\\n+$/g"),
+    );
+    // there, over a constant of the program
+    expect(found).toEqual(["udiff.ts"]);
+  });
 });

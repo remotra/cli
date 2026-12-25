@@ -101,7 +101,8 @@ function machine({ keychain = false } = {}) {
     locked: false,
     unreadable: false,
     killed: false,
-    pace: 1,
+    /** Runs at each wait of the CLI, once its time is counted. */
+    waited: () => {},
   };
   const run = async (command: string, args: readonly string[], input = "") => {
     commands.push([command, ...args].join(" "));
@@ -124,7 +125,8 @@ function machine({ keychain = false } = {}) {
     sleep: async (ms: number) => {
       if (own.killed) throw new Error("killed");
       own.clock += ms;
-      await new Promise((done) => setTimeout(done, own.pace));
+      own.waited();
+      await new Promise((done) => setTimeout(done, 1));
     },
     now: () => own.clock,
     ...(keychain ? { platform: "darwin" as const, run } : {}),
@@ -138,7 +140,8 @@ function machine({ keychain = false } = {}) {
     const inFiles = files.map((one) => readFileSync(join(one.parentPath, one.name), "utf8"));
     return [...inFiles, ...[...items.values()].map((one) => Buffer.from(one, "base64url").toString("utf8"))].join("\n"); // prettier-ignore
   };
-  const names = () => (existsSync(join(config, "remotra")) ? readdirSync(join(config, "remotra")).toSorted() : []); // prettier-ignore
+  /** What is kept of the logins; which folder has each identity is another matter. */
+  const names = () => (existsSync(join(config, "remotra")) ? readdirSync(join(config, "remotra")).filter((name) => name !== "folders").toSorted() : []); // prettier-ignore
   return { config, opened, items, lines, commands, own, remotra, kept, names };
 }
 const polls = () => asked.filter((one) => one.path === "/v1/cli/token").length;
@@ -484,10 +487,25 @@ describe("two logins at once", () => {
     expect(names()).toEqual(["waiting-login", "waiting-login.json"]);
   });
 
+  it("the one that lost the race waits longer than the server may take to answer the other", async () => {
+    const { remotra, own, config: home } = machine();
+    const root = folder();
+    await remotra(root, ["login"]);
+    // another command has just used the code: the answer it waits for takes almost all of its 15 s, and then it saves
+    devices[0]!.state = "used";
+    const until = own.clock + 5_000 + 14_500;
+    own.waited = () => {
+      if (own.clock < until) return;
+      const saved = { access_token: "a", refresh_token: "r", expires_at: own.clock + 900_000, account: { email: "pessoa0@exemplo.com", organization_slug: "org" } }; // prettier-ignore
+      mkdirSync(join(home, "remotra"), { recursive: true });
+      writeFileSync(join(home, "remotra", "credentials"), JSON.stringify({ [url]: saved }));
+    };
+    const result = await remotra(root, ["login", "--open", "BCDF-GHJB"]);
+    expect(result.stdout).toContain("Conectado como pessoa0@exemplo.com.");
+  });
+
   it("the same code waited for twice: the one that lost the race says that the login ended well", async () => {
-    const { remotra, own } = machine();
-    // the one that lost looks a fixed number of times: on a loaded machine the other must have the time to save
-    own.pace = 100;
+    const { remotra } = machine();
     const root = folder();
     await remotra(root, ["login"]);
     onPoll = () => polls() === 3 && (devices[0]!.state = "authorized");

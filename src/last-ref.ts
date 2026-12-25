@@ -18,6 +18,7 @@ export function lastReference(
     generation: state.facts_ref.generation,
     files: state.files,
     ...(state.meta ? { meta: state.meta } : {}),
+    ...(state.headers ? { headers: state.headers } : {}),
   });
   return plan.outlines === 0 && plan.removed.length === 0 && plan.lists === state.lists
     ? state.facts_ref

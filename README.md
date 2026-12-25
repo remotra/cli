@@ -3,8 +3,9 @@
 [English](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)
 
 The Remotra CLI (`@remotra/cli`, command `remotra`) runs in a Remotra project folder. It computes the facts of the
-folder (the outline of each document, the declared relations and the recorded reviews, never the text) and sends them
-to Remotra, so the method can be served one unit at a time. It never carries the method.
+folder (the outline of each document, the declared relations and the links between files, with the address each one
+points to, as it was written, and the recorded reviews, never the text) and sends them to Remotra, so the method can
+be served one unit at a time. It never carries the method.
 
 **You do not install or run it by hand.** Your coding agent installs the exact version that Remotra's `init` gives it,
 checks the integrity digest and the npm provenance, and runs it in the project folder.

@@ -50,6 +50,8 @@ beforeAll(async () => {
         string,
         unknown
       >;
+      // every sync asks first about the reading profiles: here, all of them are known
+      if (request.url === "/v1/cli/profiles") return send(response, 200, { unknown: [] });
       received.push({
         path: request.url ?? "",
         body,

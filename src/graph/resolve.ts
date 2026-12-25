@@ -26,6 +26,7 @@ import {
   edgeIdentity,
   type RelationFact,
 } from "./relations.ts";
+import { withoutOuterLines } from "./strip.ts";
 
 /** The version of each reader (the engine's): the record's `extraction_profile`. */
 const READER_VERSION = { markdown: "markdown-v2", python: "python-imports-v1", text: "text-v1", binary: "binary-v1" }; // prettier-ignore
@@ -106,7 +107,7 @@ const miss = (resolution: Resolution, target: string | null = null): Hit => ({
 function textContent(data: Buffer): string | null {
   try {
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
-    return normalizeText(text).replace(/^\n+|\n+$/g, "");
+    return withoutOuterLines(normalizeText(text));
   } catch {
     return null;
   }
@@ -215,7 +216,7 @@ export class LocalGraph {
   private resolve(declaration: EdgeDeclaration, fact: RelationFact): Hit {
     const target = declaration.target!;
     const art = (isRecord(target["artifact"]) ? target["artifact"] : {}) as Record<string, unknown>;
-    const selector = isRecord(target["selector"]) ? (target["selector"] as { kind: string; value: string }) : null; // prettier-ignore
+    const selector = isRecord(target["selector"]) ? (target["selector"] as { kind: string; value: unknown }) : null; // prettier-ignore
     let tid: string;
     let tpath: string | null;
     if (art["self"]) {
@@ -243,7 +244,9 @@ export class LocalGraph {
       if (!node) return miss("missing");
       return { resolution: "resolved", target_id: tid, quality: "explicit", locator: {}, target_digest: node.cd1, target_normalized: node.cd2 }; // prettier-ignore
     }
-    let value = selector.value;
+    // a number without quotes in the header is no key of a unit
+    if (typeof selector.value !== "string") return miss("missing", tid);
+    let { value } = selector as { value: string };
     const profile = tpath ? this.facts.profiles.reading(tpath) : null;
     if (profile && selector.kind === "anchor" && profile.codePrefixes.length) value = aliasCode(value, profile.codePrefixes); // prettier-ignore
     if (this.ambiguous.has(`${tid}#${value}`)) return miss("ambiguous", tid);

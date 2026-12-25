@@ -6,7 +6,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { join, parse as parsePath, type posix, sep } from "node:path";
+import { claimIdentity } from "./copies.ts";
 import { removeInside, requireInside, writeInside } from "./inside.ts";
+import { runGit } from "./program.ts";
 
 export const STATE_DIRECTORY = join("graph", ".local", "remotra-cli");
 
@@ -23,6 +25,8 @@ export interface LocalState {
   /** What the index reads from the outline and does not change the file digest (the applied profile and the role):
    * its key per path, from the last published upload. Without it (state from an earlier CLI), everything is sent again. */
   readonly meta?: Readonly<Record<string, string>>;
+  /** The mark of what each document sent of its header, from the last published upload; absent from an earlier CLI. */
+  readonly headers?: Readonly<Record<string, string>>;
   /** The digest of the complete lists of the last published upload (`last-ref.ts`); absent from an earlier CLI. */
   readonly lists?: string;
   /** The links of `dossier/` that hid a document or a folder at the last sync (`remotra shell` lists by the same rule): a
@@ -46,6 +50,8 @@ export interface LocalState {
     /** The facts format of the CLI that sent them: another one starts the upload over, so nothing an earlier CLI sent
      * stays in what this one publishes. */
     readonly format?: string;
+    /** The mark of each document already accepted, as it was sent (`sentMarks`); absent from an earlier CLI. */
+    readonly marks?: Readonly<Record<string, string>>;
   } | null;
 }
 
@@ -119,11 +125,14 @@ export const newState = (projectId: string, root?: string): LocalState => ({
  * - `copied`: another root, with the origin folder existing and the same `checkout_ref` in its state: this folder gets
  *   a new `checkout_ref` and restarts the facts from zero; the original is not touched. So does a folder whose stored root
  *   is one that is never looked at (`mayLookAt`), for it may still be there;
+ * - `shared`: another folder of this machine has this identity too, and nothing says which one is the original
+ *   (`copies.ts`): this one gets a new `checkout_ref`, as a copy does, and the other is not touched;
  * - `unreadable`: the origin state exists and cannot be read (permission, or an error other than "does not exist"):
  *   nothing is stored, because treating it as absent would make a copy pass as a move.
  */
 export type Identity =
   | { readonly kind: "same" | "moved" | "copied"; readonly state: LocalState }
+  | { readonly kind: "shared"; readonly state: LocalState; readonly other: string }
   | { readonly kind: "unreadable"; readonly path: string };
 
 /** The name of the file that asks the disk whether two names are one folder, and how long it can be of use. */
@@ -188,7 +197,8 @@ export function mayLookAt(
   if (slash === "/") return recorded.startsWith("/");
   if (recorded.split(/[\\/]/).some((name) => DEVICE.test(name))) return false;
   if (/^[a-z]:[\\/]+[^\\/]/i.test(recorded)) return true;
-  const shareOf = (path: string) => parse(path).root.replaceAll("/", "\\").toLowerCase();
+  // only A to Z: other letters that become one of them, as the Kelvin sign, name another machine
+  const shareOf = (path: string) => parse(path).root.replaceAll("/", "\\").replaceAll(/[A-Z]/g, (one) => one.toLowerCase()); // prettier-ignore
   return /^\\\\[^\\?.]/.test(shareOf(recorded)) && shareOf(recorded) === shareOf(here);
 }
 
@@ -197,40 +207,58 @@ const isMissing = (error: unknown): boolean => {
   return code === "ENOENT" || code === "ENOTDIR";
 };
 
+/** Whether Git tracks the state: it came with the project, or is about to go with it. */
+const isTracked = (root: string): boolean =>
+  runGit(["ls-files", "--error-unmatch", STATE_FILE.replaceAll("\\", "/")], { cwd: root })
+    .status === 0;
+
+/** Whether a folder has this identity in its state and is not the folder `here` under another name. */
+function alsoHas(here: string, folder: string, ref: string, sees: (path: string) => boolean) {
+  if (!mayLookAt(here, folder)) return false;
+  let theirs: { checkout_ref?: unknown } | null;
+  try {
+    theirs = JSON.parse(readFileSync(join(folder, STATE_FILE), "utf8")) as { checkout_ref?: unknown } | null; // prettier-ignore
+  } catch (error) {
+    // one that is there and does not open may have it: two folders with one identity mix their facts
+    return !isMissing(error) && !(error instanceof SyntaxError);
+  }
+  return theirs?.checkout_ref === ref && !opensThisFolder(here, folder, sees);
+}
+
 export async function resolveIdentity(
   cwd: string,
   state: LocalState,
+  env: Readonly<Record<string, string | undefined>>,
   sees: (path: string) => boolean = existsSync,
 ): Promise<Identity> {
   const here = await realpath(cwd);
-  if (state.root === undefined) {
-    const migrated = { ...state, root: here };
-    await writeState(cwd, migrated);
-    return { kind: "same", state: migrated };
-  }
-  if (state.root === here) return { kind: "same", state };
-  const startOver = async (): Promise<Identity> => {
-    const copy = newState(state.project_id, here);
-    await writeState(cwd, copy);
-    return { kind: "copied", state: copy };
+  const startOver = async (): Promise<LocalState> => {
+    const own = newState(state.project_id, here);
+    await writeState(cwd, own);
+    claimIdentity(env, { cwd, here }, own.checkout_ref, () => false);
+    return own;
   };
-  if (!mayLookAt(here, state.root)) return startOver();
-  const originState = join(state.root, STATE_DIRECTORY, "state.json");
+  const copied = async (): Promise<Identity> => ({ kind: "copied", state: await startOver() });
+  /** Keeps the identity, unless another folder of this machine has it. */
+  const keep = async (kind: "same" | "moved"): Promise<Identity> => {
+    const other = claimIdentity(env, { cwd, here }, state.checkout_ref, (folder) => alsoHas(here, folder, state.checkout_ref, sees)); // prettier-ignore
+    if (other !== null) return { kind: "shared", state: await startOver(), other };
+    if (state.root === here) return { kind, state };
+    const kept = { ...state, root: here };
+    await writeState(cwd, kept);
+    return { kind, state: kept };
+  };
+  if (state.root === undefined || state.root === here) return keep("same");
+  if (!mayLookAt(here, state.root)) return copied();
+  const originState = join(state.root, STATE_FILE);
   let origin: { checkout_ref?: unknown } | null = null;
   try {
     origin = JSON.parse(await readFile(originState, "utf8")) as { checkout_ref?: unknown } | null;
   } catch (error) {
     if (!isMissing(error)) return { kind: "unreadable", path: state.root };
   }
-  if (origin !== null && origin.checkout_ref === state.checkout_ref) {
-    if (opensThisFolder(here, state.root, sees)) {
-      const renamed = { ...state, root: here };
-      await writeState(cwd, renamed);
-      return { kind: "same", state: renamed };
-    }
-    return startOver();
-  }
-  const moved = { ...state, root: here };
-  await writeState(cwd, moved);
-  return { kind: "moved", state: moved };
+  if (origin !== null && origin.checkout_ref === state.checkout_ref)
+    return opensThisFolder(here, state.root, sees) ? keep("same") : copied();
+  // a state that Git brings is of whoever put it in the commit, and every clone would have that one identity
+  return isTracked(cwd) ? copied() : keep("moved");
 }

@@ -64,8 +64,7 @@ export async function renewAlone<R>(
           continue;
         }
       } catch (error) {
-        if (!isMissing(error)) throw error;
-        continue; // it was let go meanwhile
+        if (!isMissing(error)) throw error; // it was let go meanwhile
       }
       await sleep(LOOK_MS);
     }

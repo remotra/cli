@@ -5,6 +5,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { relative, sep } from "node:path";
 import { BATCH_BUDGET, itemBytes, prepareFacts, type PreparedFacts } from "./graph/outline.ts";
+import { type LoadedProfile, loadProfiles } from "./graph/facts.ts";
 import { digestOf } from "./graph/records.ts";
 import type { LocalState } from "./state.ts";
 import { CLI_VERSION } from "./version.ts";
@@ -27,10 +28,15 @@ export class UnreadablePath extends Error {
   }
 }
 
-/** The folder's facts; a path without permission becomes `UnreadablePath`, with the relative path. */
-export function collectFacts(root: string): PreparedFacts {
+/** The folder's facts, by the given profiles; a path without permission becomes `UnreadablePath`, with the relative path. */
+export const collectFacts = (root: string, profiles?: readonly LoadedProfile[]): PreparedFacts => readable(root, () => prepareFacts(root, profiles)); // prettier-ignore
+
+/** The profiles of the folder, read once for the whole command. */
+export const collectProfiles = (root: string): LoadedProfile[] => readable(root, () => loadProfiles(root)); // prettier-ignore
+
+function readable<T>(root: string, read: () => T): T {
   try {
-    return prepareFacts(root);
+    return read();
   } catch (error) {
     const err = error as NodeJS.ErrnoException;
     if (
@@ -47,6 +53,7 @@ export interface PublishedFacts {
   readonly generation: number;
   readonly files: Readonly<Record<string, string>>;
   readonly meta?: Readonly<Record<string, string>>;
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -60,8 +67,41 @@ export function knownFacts(state: LocalState): PublishedFacts | null {
     generation: state.facts_ref?.generation ?? 0,
     files: { ...state.files, ...Object.fromEntries(unconfirmed.map((path) => [path, ""])) },
     ...(state.meta ? { meta: state.meta } : {}),
+    ...(state.headers ? { headers: state.headers } : {}),
   };
 }
+
+/**
+ * The mark of what a document sends of its header; `undefined` when it sends nothing of it. Which keys go is the profile's
+ * to say, and a new profile changes that without changing the document.
+ */
+const headerMark = (frontmatter: Record<string, unknown> | undefined): string | undefined =>
+  frontmatter && Object.keys(frontmatter).length
+    ? createHash("sha256").update(JSON.stringify(frontmatter)).digest("hex").slice(0, 16)
+    : undefined;
+
+/** The marks of every document that sends something of its header. */
+export const headerMarks = (facts: PreparedFacts): Record<string, string> =>
+  Object.fromEntries(
+    [...facts.outlines].flatMap(([path, { frontmatter }]) => {
+      const mark = headerMark(frontmatter);
+      return mark === undefined ? [] : [[path, mark]];
+    }),
+  );
+
+/**
+ * The mark of each document as this folder would send it now, whatever its own digest: what the profile gives it and what it
+ * sends of its header. An upload goes on only while what it already sent has the marks of now.
+ */
+export const sentMarks = (facts: PreparedFacts): Record<string, string> => {
+  const headers = headerMarks(facts);
+  return Object.fromEntries(
+    [...facts.outlines].map(([path, outline]) => [
+      path,
+      `${outlineMeta(outline, facts.note_paths?.has(path)).slice(0, 16)}.${headers[path] ?? ""}`,
+    ]),
+  );
+};
 
 /** The files a batch says something of. */
 export const pathsIn = (items: readonly Record<string, unknown>[]): string[] =>
@@ -115,6 +155,8 @@ export interface BatchPlan {
   readonly files: Record<string, string>;
   /** The key of the profile and role of each file (`outlineMeta`), for the local state after it is published. */
   readonly meta: Record<string, string>;
+  /** The mark of what each document sends of its header (`headerMark`), for the local state after it is published. */
+  readonly headers: Record<string, string>;
   /** The digest of the complete lists (relations, reviews, declarations and warnings), for `remotra sync --last`. */
   readonly lists: string;
   readonly batches: Record<string, unknown>[][];
@@ -136,6 +178,7 @@ export function planBatches(
   const before = previous?.files ?? {};
   const files: Record<string, string> = {};
   const meta: Record<string, string> = {};
+  const headers = headerMarks(facts);
   const beforeMeta = previous?.meta ?? {};
   const changed: unknown[] = [];
   for (const [path, outline] of [...facts.outlines].toSorted(([a], [b]) =>
@@ -144,7 +187,10 @@ export function planBatches(
     files[path] = outline.digest;
     meta[path] = outlineMeta(outline, facts.note_paths?.has(path));
     if (skip[path] === outline.digest) continue;
-    if (before[path] === outline.digest && beforeMeta[path] === meta[path]) continue;
+    // a state of an earlier CLI says nothing of the headers: only a document with a block, which no earlier one sent, goes
+    // again for it
+    const sameHeader = previous?.headers ? previous.headers[path] === headers[path] : !facts.blocks?.has(path); // prettier-ignore
+    if (before[path] === outline.digest && beforeMeta[path] === meta[path] && sameHeader) continue;
     changed.push(outline);
   }
   const omitted = new Set(facts.omitted.map((o) => o.path));
@@ -221,7 +267,15 @@ export function planBatches(
   }
   if (current.length || !batches.length) flush();
   const complete = items.filter((item) => !item.file).map(({ list, value }) => ({ list, value }));
-  return { files, meta, lists: digestOf(complete), batches, outlines: changed.length, removed };
+  return {
+    files,
+    meta,
+    headers,
+    lists: digestOf(complete),
+    batches,
+    outlines: changed.length,
+    removed,
+  };
 }
 
 export interface BatchInput {

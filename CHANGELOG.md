@@ -5,6 +5,45 @@ All notable changes to the Remotra CLI are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-25
+
+### Security
+
+- `remotra sync` now obeys only the reading profiles that Remotra gave. In 1.0.0 and before, a profile edited inside the
+  project could make it send words of the documents' text, and one-word values of their headers, such as a name, an e-mail
+  or a key. They went to the account of the person who ran `sync`, never to anyone else. We had said that the text of your
+  documents never leaves your computer and that, of a header, only a fixed list of fields does; with an edited profile,
+  neither was so. If someone else prepared or changed your project, update to 1.0.1.
+- The relations a header declares also leave your computer, and so do the proofs of a spec: which criteria each one is for.
+  They are not in that fixed list, and the notes of 1.0.0 did not say that they come from the header. Of a relation goes
+  the address it points to, as it was written: an id, a path or a web address, which may have a name in it.
+- Of a target, only the address goes now. In 1.0.0 and before, free words written beside it, or in its place, left your
+  computer too. Remotra refused them and kept nothing, and every `remotra sync` of that project failed. Now the words stay,
+  `sync` goes on and says which file has them.
+- To know its own profiles, `remotra sync` first sends Remotra the digest of each file of `graph/profiles/`, never its text.
+  With one that is not known, it sends nothing else, and says which file it is.
+
+### Fixed
+
+- When a folder of the project, such as `dossier/`, is not found, `remotra sync` stops, sends nothing and says which folder
+  and where. Before, it took all of its files out of Remotra. If you removed the folder on purpose, say so with
+  `--folder-removed <folder>`.
+- A project that was copied, and whose original was then renamed or moved, no longer shares one identity with its copy. One
+  of the two gets its own, and its facts start over. To tell them apart, the CLI keeps the path of each project folder in
+  your configuration folder. That note never leaves your computer.
+- When two commands wait for the same `remotra login` code, the second no longer says that the login failed when it ended
+  well.
+- A text or code file with tens of thousands of blank lines in a row no longer holds `remotra sync` for a long time.
+- When your project gets new extraction profiles, the documents that now send another header field go again, once, even if
+  nobody edited them.
+
+### Changed
+
+- `remotra shell` also gives the panel the images of `dossier/`: PNG, JPEG, GIF and WebP files of up to 5 MB, never SVG. They
+  go only to the panel open in your browser, and nothing leaves your computer.
+- `remotra sync` can send the size of the product that the Brief declares, in levels, without any text. It does so only when
+  the version of the method your project uses asks for it.
+
 ## [1.0.0] - 2026-12-24
 
 The first version of the Remotra CLI. The versions before it, up to 0.3.7, were previews. They are no longer supported.

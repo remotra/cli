@@ -1,6 +1,6 @@
 {
   "name": "@remotra/cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The Remotra CLI: computes the facts of a Remotra project folder and sends them to Remotra.",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {

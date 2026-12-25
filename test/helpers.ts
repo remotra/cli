@@ -1,5 +1,6 @@
 // Temporary project folders and a fake server on 127.0.0.1, on a port chosen by the system.
-import { mkdtempSync, realpathSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs"; // prettier-ignore
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -64,6 +65,56 @@ export function tempProject(files: Record<string, string> = {}, manifest = true)
   return root;
 }
 
+/** Says in the run's summary what a test could not prove on this machine. */
+export function sayUnproved(text: string): void {
+  const summary = process.env["GITHUB_STEP_SUMMARY"];
+  if (summary) appendFileSync(summary, `- **Warning, not proved on this machine:** ${text}\n`);
+}
+
+/** What a call gives, or the code of its error, in words. */
+const said = (what: string, read: () => unknown): string => {
+  try {
+    return `${what}: ${JSON.stringify(read())}`;
+  } catch (error) {
+    return `${what}: ${(error as NodeJS.ErrnoException).code ?? String(error)}`;
+  }
+};
+/** What a program of the system says, in one line. */
+const system = (command: string, ...args: string[]) => {
+  const { status, stdout, stderr } = spawnSync(command, args, { encoding: "utf8" });
+  return `${status} ${stdout}${stderr}`.replaceAll(/\s+/g, " ").trim();
+};
+
+/**
+ * What this process gets from a folder that a test closed, in one line for the message of a failure: a machine may keep it
+ * open for who runs the tests, and then it is the test that proves nothing, not the CLI that is wrong.
+ */
+export function closedOrNot(folder: string): { closed: boolean; open: boolean; told: string } {
+  let closed = false;
+  let open = false;
+  try {
+    readdirSync(folder);
+    open = true;
+  } catch (error) {
+    closed = ["EPERM", "EACCES"].includes((error as NodeJS.ErrnoException).code ?? "");
+  }
+  const facts = [
+    said("list", () => readdirSync(folder)),
+    said("list with types", () => readdirSync(folder, { withFileTypes: true }).length),
+    said("stat", () => statSync(folder).isDirectory()),
+    ...(process.platform === "win32"
+      ? [
+          said("rules", () => system("icacls", folder)),
+          said("privileges", () => system("whoami", "/priv")),
+        ]
+      : []),
+  ];
+  const verdict = closed
+    ? "THE FOLDER WAS CLOSED to this process: if this is red, the CLI is wrong"
+    : "THE FOLDER WAS NOT CLOSED to this process: the test proves nothing here, and says nothing against the CLI";
+  return { closed, open, told: `${verdict} [${facts.join("; ")}]` };
+}
+
 export const removeProject = (root: string): void => rmSync(root, { recursive: true, force: true });
 
 export interface Received {
@@ -77,6 +128,10 @@ export interface Received {
 export interface FakeApp {
   readonly url: string;
   readonly received: Received[];
+  /** The questions about the reading profiles, apart: every `sync` asks one first, and by default all of them are known. */
+  readonly asked: Received[];
+  /** Another answer to that question. */
+  profiles(answer: { status: number; body: unknown }): void;
   respond(status: number, body: unknown): void;
   /** One response per request, computed from the body; replaces `respond` while defined. */
   handle(
@@ -93,6 +148,8 @@ export interface FakeApp {
 
 export async function fakeApp(): Promise<FakeApp> {
   const received: Received[] = [];
+  const asked: Received[] = [];
+  let known: { status: number; body: unknown } = { status: 200, body: { unknown: [] } };
   let next: { status: number; body: unknown } = { status: 500, body: {} };
   let handler:
     | ((
@@ -108,8 +165,9 @@ export async function fakeApp(): Promise<FakeApp> {
       const text = Buffer.concat(chunks).toString("utf8");
       const body = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
       const meta = { method: request.method ?? "", url: request.url ?? "" };
-      received.push({ authorization: request.headers.authorization, body, ...meta });
-      const reply = handler ? handler(body, received.length - 1, meta) : next;
+      const question = meta.url === "/v1/cli/profiles";
+      (question ? asked : received).push({ authorization: request.headers.authorization, body, ...meta }); // prettier-ignore
+      const reply = question ? known : handler ? handler(body, received.length - 1, meta) : next;
       // the answer never arrives: the connection ends without one
       if (reply.status === 0) return void request.socket.destroy();
       response.writeHead(reply.status, { "content-type": "application/json" });
@@ -125,6 +183,10 @@ export async function fakeApp(): Promise<FakeApp> {
   return {
     url: `http://127.0.0.1:${port}`,
     received,
+    asked,
+    profiles(answer) {
+      known = answer;
+    },
     respond(status, body) {
       next = { status, body };
     },

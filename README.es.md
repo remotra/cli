@@ -3,8 +3,9 @@
 [English](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)
 
 El Remotra CLI (`@remotra/cli`, comando `remotra`) se ejecuta en la carpeta de un proyecto de Remotra. Calcula los
-hechos de la carpeta (el esquema de cada documento, las relaciones declaradas y las revisiones registradas, nunca el
-texto) y los envía a Remotra, para que el método se entregue una unidad a la vez. Nunca lleva el método.
+hechos de la carpeta (el esquema de cada documento, las relaciones declaradas y los enlaces entre archivos, con la
+dirección a la que apunta cada uno, tal como fue escrita, y las revisiones registradas, nunca el texto) y los envía a
+Remotra, para que el método se entregue una unidad a la vez. Nunca lleva el método.
 
 **No lo instalas ni lo ejecutas a mano.** Tu agente de código instala la versión exacta que le da el `init` de Remotra,
 verifica el resumen de integridad y la procedencia de npm, y lo ejecuta en la carpeta del proyecto.

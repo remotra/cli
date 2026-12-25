@@ -3,6 +3,7 @@
 // and writes nothing; copying gives a new checkout_ref in the copy, with the copy's line, and leaves the original's
 // intact; each copy sends the facts with its own checkout_ref, from scratch; a source that cannot be read stops the
 // command without writing.
+import { spawnSync } from "node:child_process";
 import fs, {
   chmodSync,
   cpSync,
@@ -115,6 +116,21 @@ async function askedDuring(work: () => Promise<unknown>): Promise<string[]> {
   }
   return asked;
 }
+
+const SHARED = (other: string) => `Esta pasta e ${other} tinham a mesma identidade no Remotra. Esta ganhou uma própria, e os fatos dela recomeçam do zero. A outra não mudou.\n`; // prettier-ignore
+/** Two folders of one project, the second a copy of the first, that then got another name. */
+async function twoOf(): Promise<{ original: string; copy: string; ref: string; config: Record<string, string> }> {
+  const parent = realpathSync.native(base());
+  const config = { XDG_CONFIG_HOME: join(parent, "config") };
+  const root = project(parent, "projeto");
+  await cli(root, ["init"], config);
+  const ref = stateOf(root).checkout_ref;
+  const copy = join(parent, "cópia");
+  cpSync(root, copy, { recursive: true });
+  const original = join(parent, "projeto renomeado");
+  renameSync(root, original);
+  return { original, copy, ref, config };
+} // prettier-ignore
 
 describe("a cópia de trabalho copiada, movida ou renomeada", () => {
   it("o remotra init grava a raiz real da pasta junto do checkout_ref", async () => {
@@ -231,7 +247,7 @@ describe("a cópia de trabalho copiada, movida ou renomeada", () => {
       symlinkSync(root, join(parent, "outro nome"), "junction");
       const state = { ...before, project_id: PROJECT_ID, root: join(parent, "outro nome") };
       const files = readdirSync(join(root, STATE, "..")).toSorted();
-      const found = await resolveIdentity(root, state, sees);
+      const found = await resolveIdentity(root, state, {}, sees);
       expect(found.kind).toBe("copied");
       expect(stateOf(root).checkout_ref).not.toBe(before.checkout_ref);
       expect(readdirSync(join(root, STATE, "..")).toSorted()).toEqual(files);
@@ -246,15 +262,15 @@ describe("a cópia de trabalho copiada, movida ou renomeada", () => {
     const asked: string[] = [];
     const sees = (path: string) => asked.push(path) > 0;
     // the same name, a name that is gone, and a name that is of another project
-    expect((await resolveIdentity(root, state, sees)).kind).toBe("same");
-    expect((await resolveIdentity(root, { ...state, root: join(parent, "gone") }, sees)).kind).toBe("moved"); // prettier-ignore
+    expect((await resolveIdentity(root, state, {}, sees)).kind).toBe("same");
+    expect((await resolveIdentity(root, { ...state, root: join(parent, "gone") }, {}, sees)).kind).toBe("moved"); // prettier-ignore
     const other = realpathSync.native(project(parent, "outro"));
     await cli(other, ["init"]);
-    expect((await resolveIdentity(root, { ...state, root: other }, sees)).kind).toBe("moved");
+    expect((await resolveIdentity(root, { ...state, root: other }, {}, sees)).kind).toBe("moved");
     expect(asked).toEqual([]);
     // and when it is asked, it is by a file of the folder that Git leaves out
     symlinkSync(root, join(parent, "outro nome"), "junction");
-    expect((await resolveIdentity(root, { ...state, root: join(parent, "outro nome") }, sees)).kind).toBe("same"); // prettier-ignore
+    expect((await resolveIdentity(root, { ...state, root: join(parent, "outro nome") }, {}, sees)).kind).toBe("same"); // prettier-ignore
     expect(asked).toHaveLength(1);
     expect(dirname(asked[0]!)).toBe(join(parent, "outro nome", "graph", ".local", "remotra-cli"));
     expect(readFileSync(join(root, "graph/.local/remotra-cli/.gitignore"), "utf8")).toBe("*\n");
@@ -389,6 +405,106 @@ describe("a cópia de trabalho copiada, movida ou renomeada", () => {
     expect(stateOf(root).root).toBe(realpathSync.native(root));
   });
 
+  describe("a copy whose original left its place", () => {
+    it.each([
+      ["the original first", true],
+      ["the copy first", false],
+    ])("%s: the first keeps the identity, the second gets its own and is told so, once", async (_, originalFirst) => {
+      const { original, copy, ref, config } = await twoOf();
+      const [first, second] = originalFirst ? [original, copy] : [copy, original];
+      expect((await cli(first, ["init"], config)).stdout).not.toContain("identidade");
+      expect(stateOf(first).checkout_ref).toBe(ref);
+      const told = await cli(second, ["init"], config);
+      expect(told.stdout).toContain(SHARED(first));
+      expect(stateOf(second).checkout_ref).not.toBe(ref);
+      expect(stateOf(second)).toMatchObject({ root: second, facts_ref: null, files: {} });
+      for (const folder of [first, second]) {
+        const before = stateOf(folder).checkout_ref;
+        expect((await cli(folder, ["init"], config)).stdout).not.toContain("identidade");
+        expect(stateOf(folder).checkout_ref).toBe(before);
+      }
+    }); // prettier-ignore
+
+    it("two that already had one identity from an earlier CLI: the second to run gets its own", async () => {
+      const { original, copy, ref, config } = await twoOf();
+      for (const folder of [original, copy])
+        writeFileSync(join(folder, STATE), JSON.stringify({ ...stateOf(folder), root: folder }));
+      await cli(original, ["init"], config);
+      const json = JSON.parse((await cli(copy, ["init", "--json"], config)).stdout) as Record<string, unknown>; // prettier-ignore
+      expect(json).toMatchObject({ checkout_copied: true });
+      expect([stateOf(original).checkout_ref, stateOf(copy).checkout_ref !== ref]).toEqual([ref, true]); // prettier-ignore
+    });
+
+    it("both at the same moment: never one identity for the two", async () => {
+      const { original, copy, config } = await twoOf();
+      await Promise.all([original, copy].map((folder) => cli(folder, ["init"], config)));
+      expect(stateOf(original).checkout_ref).not.toBe(stateOf(copy).checkout_ref);
+    });
+
+    it("a project that only moved, as often as it does, keeps its identity", async () => {
+      const { original, copy, ref, config } = await twoOf();
+      rmSync(copy, { recursive: true });
+      let at = original;
+      for (const name of ["um", "dois", "projeto"]) {
+        const next = join(at, "..", name);
+        renameSync(at, next);
+        at = next;
+        expect((await cli(at, ["init"], config)).stdout).not.toContain("identidade");
+        expect(stateOf(at).checkout_ref).toBe(ref);
+      }
+    });
+
+    it("the note of the folder is only its path, in the configuration of the person and of nobody else", async () => {
+      const { original, ref, config } = await twoOf();
+      await cli(original, ["init"], config);
+      const folder = join(config["XDG_CONFIG_HOME"]!, "remotra", "folders");
+      expect(readdirSync(folder)).toEqual([ref]);
+      expect(readFileSync(join(folder, ref), "utf8")).toBe(original);
+      expect(statSync(join(folder, ref)).mode & 0o777).toBe(process.platform === "win32" ? 0o666 : 0o600); // prettier-ignore
+    });
+
+    it("a reference that is no reference, in a state that came with the project, writes nowhere", async () => {
+      const parent = realpathSync.native(base());
+      const config = { XDG_CONFIG_HOME: join(parent, "config") };
+      const root = project(parent);
+      await cli(root, ["init"], config);
+      writeFileSync(join(root, STATE), JSON.stringify({ ...stateOf(root), checkout_ref: "../../planted" })); // prettier-ignore
+      await cli(root, ["init"], config);
+      expect(readdirSync(parent, { recursive: true }).filter((path) => String(path).includes("planted"))).toEqual([]); // prettier-ignore
+    });
+
+    it("a home that is in the project, under another name of it, gets nothing written", async () => {
+      const parent = realpathSync.native(base());
+      const root = project(parent);
+      symlinkSync(root, join(parent, "outro nome"), "junction");
+      for (const HOME of [root, join(parent, "outro nome")]) {
+        await cli(root, ["init"], { XDG_CONFIG_HOME: undefined, HOME });
+        expect(readdirSync(root)).not.toContain(".config");
+      }
+    });
+
+    it("where nothing can be noted, what the folder itself says is all there is", async () => {
+      const { original, copy, ref } = await twoOf();
+      const taken = join(original, "..", "a file");
+      writeFileSync(taken, "");
+      const nowhere = { XDG_CONFIG_HOME: taken };
+      for (const folder of [original, copy]) {
+        expect((await cli(folder, ["init"], nowhere)).exitCode).toBe(EXIT.ok);
+      }
+      expect(stateOf(original).checkout_ref).toBe(ref);
+    });
+
+    it("a state that Git brings to a clone is of whoever put it there: the clone gets its own", async () => {
+      const { original, copy, ref, config } = await twoOf();
+      rmSync(original, { recursive: true });
+      const git = (...args: string[]) => spawnSync("git", args, { cwd: copy });
+      git("init", "-q");
+      git("add", "-f", STATE);
+      expect((await cli(copy, ["init"], config)).stdout).toContain(COPY_LINE);
+      expect(stateOf(copy).checkout_ref).not.toBe(ref);
+    });
+  });
+
   describe("a recorded root on another machine, or that is no folder", () => {
     // on Windows, asking about any of these sends the person's sign-in to the machine that is named
     const SHARES = [
@@ -427,6 +543,12 @@ describe("a cópia de trabalho copiada, movida ou renomeada", () => {
       ["a device on the same share", "\\\\casa\\obras\\projeto", "\\\\casa\\obras\\LPT1", false],
       ["a name that only begins as a device", "C:\\projeto", "D:\\console\\auxiliar", true],
       ["a path of another system", "C:\\projeto", "/Users/ana/projeto", false],
+      [
+        "a machine whose name only looks the same, by a letter that becomes a k",
+        "\\\\kasa\\obras\\projeto",
+        "\\\\\u212aasa\\obras\\antigo",
+        false,
+      ],
       ["no root at all", "C:\\projeto", "projeto", false],
       ["nothing", "C:\\projeto", "", false],
       ["no text", "C:\\projeto", 7, false],

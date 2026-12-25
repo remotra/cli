@@ -206,38 +206,41 @@ function canonicalTarget(
   return [doc, key, true];
 }
 
-const writtenTarget = (target: Record<string, unknown> | null, declared?: string): string => {
+/** The target in one line: the address, and the key after `#`. */
+export const writtenTarget = (
+  target: Record<string, unknown> | null,
+  declared?: string,
+): string => {
   if (!target) return declared ?? "";
   const art = (target["artifact"] ?? {}) as Record<string, unknown>;
-  const base = (art["id"] ??
-    art["path"] ??
-    art["external_uri"] ??
-    art["value"] ??
-    (art["self"] ? "self" : "")) as string;
-  const sel = target["selector"] as { value?: string } | undefined;
-  return sel?.value !== undefined ? `${base}#${sel.value}` : base;
+  const written = art["id"] ?? art["path"] ?? art["external_uri"] ?? art["value"];
+  // YAML reads a number without quotes as a number, and what is not text is no address
+  const base = typeof written === "string" ? written : art["self"] ? "self" : "";
+  const sel = target["selector"] as { value?: unknown } | null | undefined;
+  return typeof sel?.value === "string" ? `${base}#${sel.value}` : base;
 };
 
 /** The unit of a document (or of the split set) by key, or the folded title (the fragile layer). */
 function unitExists(
   facts: FolderFacts,
   docId: string,
-  selector: { kind?: string; value?: string } | undefined,
+  selector: { kind?: string; value?: unknown } | undefined,
 ): boolean {
-  if (!selector?.value) return true;
-  const address = `${docId}#${selector.value}`;
+  if (selector?.value === undefined || selector.value === null || selector.value === "")
+    return true;
+  if (typeof selector.value !== "string") return false;
+  const { value } = selector;
+  const address = `${docId}#${value}`;
   if (facts.allUnits.has(address)) return true;
   if (selector.kind !== "anchor") return false;
-  const folded = foldKey(selector.value);
+  const folded = foldKey(value);
   for (const [path, node] of facts.fileNode) {
     if (node !== docId) continue;
     const ext = facts.extractions.get(path);
     if (
       ext?.doc.headings.some(
         (h) =>
-          h.slug === selector.value ||
-          h.folded === folded ||
-          ext.doc.anchorAliases.get(selector.value!) !== undefined,
+          h.slug === value || h.folded === folded || ext.doc.anchorAliases.get(value) !== undefined,
       )
     )
       return true;

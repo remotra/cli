@@ -59,9 +59,10 @@ beforeAll(async () => {
         await answering();
         return send(200, body);
       }
-      if (asked.url === "/v1/facts") {
+      if (asked.url === "/v1/facts" || asked.url === "/v1/cli/profiles") {
         const token = asked.headers.authorization?.replace("Bearer ", "") ?? "";
         if (!known.has(token)) return send(401, { code: "unauthorized" });
+        if (asked.url === "/v1/cli/profiles") return send(200, { unknown: [] });
         return send(200, { generation: 1, accepted: 1, conflicts: [], omitted: [], cli_update: null }); // prettier-ignore
       }
       return send(404, {});

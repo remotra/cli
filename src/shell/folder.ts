@@ -9,11 +9,14 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   FOLDER_DOSSIER,
   FOLDER_GRAPH,
+  FOLDER_IMAGE_MAX,
   FOLDER_LIMITS,
   FOLDER_SNAPSHOT_MAX,
   entersFolder,
+  imageTypeIn,
   isFolderDocument,
   isFolderFile,
+  isFolderImage,
   isFolderSnapshot,
 } from "@remotra/shared/folder";
 
@@ -83,6 +86,17 @@ export async function lookAt(root: string, path: string): Promise<FileFacts> {
   return chainOf(root, path).then(({ file }) => factsOf(file), failed);
 }
 
+/** Past this size a file of the list is not read. */
+const mostOf = (path: string): number =>
+  isFolderImage(path) ? FOLDER_IMAGE_MAX : isFolderSnapshot(path) ? FOLDER_SNAPSHOT_MAX : FILE_MAX;
+
+/** Whether the content is what the name says: a kept copy is named by its text, and with another one it is not the text of
+ * any review; and another kind of file under the name of an image is never given as one. */
+const isAsNamed = (path: string, bytes: Buffer): boolean =>
+  isFolderSnapshot(path)
+    ? path.endsWith(`/cd1-${sha256(bytes)}.txt`)
+    : !isFolderImage(path) || imageTypeIn(bytes) !== null;
+
 /** The bytes of a file of the list, as one state of it: written while it was read, or swapped, it is `changing`. */
 export async function readFile(
   root: string,
@@ -93,8 +107,7 @@ export async function readFile(
   let handle: FileHandle | null = null;
   try {
     const before = await chainOf(root, path);
-    const max = isFolderSnapshot(path) ? FOLDER_SNAPSHOT_MAX : FILE_MAX;
-    if (before.file.size > max) throw new FolderError("too_large");
+    if (before.file.size > mostOf(path)) throw new FolderError("too_large");
     handle = await open(join(root, path), OPEN_FLAGS);
     const opened = await handle.stat({ bigint: true });
     if (stampOf(opened) !== stampOf(before.file)) throw new FolderError("changing");
@@ -109,8 +122,7 @@ export async function readFile(
     // both of the path, so the volume counts too
     const same = idOf(after.file) === idOf(before.file) && after.way === before.way;
     if (!same || stampOf(after.file) !== stampOf(before.file)) throw new FolderError("changing");
-    // a kept copy is named by its text: with another one it is not the text of any review
-    if (isFolderSnapshot(path) && !path.endsWith(`/cd1-${sha256(bytes)}.txt`)) throw new FolderError("unreadable"); // prettier-ignore
+    if (!isAsNamed(path, bytes)) throw new FolderError("unreadable");
     return { ...factsOf(opened), bytes };
   } catch (error) {
     return failed(error);

@@ -3,17 +3,19 @@
 // 2 not run, 3 conflict. It never prints the token or the content of a file.
 import { type Locale, type MessageKey, format, pickLocale } from "./messages.ts";
 import { randomUUID } from "node:crypto";
-import { FACTS_FORMAT, UnreadablePath, buildBatch, collectFacts, knownFacts, pathsIn, planBatches } from "./facts.ts"; // prettier-ignore
+import { FACTS_FORMAT, UnreadablePath, buildBatch, collectFacts, collectProfiles, sentMarks, knownFacts, pathsIn, planBatches } from "./facts.ts"; // prettier-ignore
 import { type GraphInit, GraphLayoutError, hasProfiles, initGraph, needsProfiles } from "./init.ts";
 import { writeDsGraphs } from "./graph/dsgraph.ts";
 import { WriteRefusal } from "./graph/records.ts";
 import { LocalGraph } from "./graph/resolve.ts";
 import { baselineStage } from "./graph/write.ts";
-import { readConfig } from "./graph/facts.ts";
+import { type LoadedProfile, readConfig } from "./graph/facts.ts";
+import { profilesQuestion, unknownIn } from "./served-profiles.ts";
 import { OutsideProject } from "./inside.ts";
 import { join } from "node:path";
 import type { PreparedFacts } from "./graph/outline.ts";
 import {
+  type Identity,
   type LocalState,
   newState,
   readProjectId,
@@ -97,7 +99,7 @@ export interface RunOptions {
   readonly readLine?: () => Promise<string | null>;
   /** Who reads the folder in `remotra sync` (default: `collectFacts`); tests replace it with synthetic facts, which
    * do not exist on disk. The executable never sets it. */
-  readonly collect?: (cwd: string) => PreparedFacts;
+  readonly collect?: (cwd: string, profiles?: readonly LoadedProfile[]) => PreparedFacts;
   /** The running CLI file, recorded in `launch.json` by `remotra hooks install` (the executable passes `argv[1]`). */
   readonly cliPath?: string;
   /** Whether the running file is a verified install (`checkInstall`, computed by the executable); absent in tests that
@@ -110,6 +112,8 @@ export interface RunOptions {
   /** Set by `run`, never by a caller: the project's API disagrees with the variable or the last login, or is not
    * accepted; `login` and every sync return it before talking to any server. */
   readonly apiRefusal?: Outcome;
+  /** Set by `remotra sync --folder-removed <folder>`: the folders the person says were taken out on purpose. */
+  readonly foldersRemoved?: readonly string[];
 }
 
 export interface RunResult {
@@ -363,17 +367,20 @@ async function decide(
   const syncCommand = async () => {
     // the reference of the last upload, from this machine alone: no login, no API and no lock
     if (args.includes("--last")) return lastSync(options);
+    const foldersRemoved = foldersIn(args);
+    if (foldersRemoved === null) return folderRemovedUsage;
     if (options.apiRefusal) return options.apiRefusal;
     const root = findProjectRoot(options.cwd);
     const how = { wait: !args.includes("--no-wait"), json, locale };
     // without `remotra init` there is nothing to lock: `sync` says so at once and writes no local state
-    if (root === null || !(await initialized(options.cwd))) return syncAndWait(options, how);
+    if (root === null || !(await initialized(options.cwd)))
+      return syncAndWait({ ...options, foldersRemoved }, how);
     const sys = systemOf(options);
     await clearOverdueLogins(options.cwd, options.env, sys);
     // one sync per copy: the foreground one waits for the detached one (and the other way round)
     return withSyncLock(root, sys, async () => {
       const started = sys.now();
-      const outcome = await syncAndWait(options, how);
+      const outcome = await syncAndWait({ ...options, foldersRemoved }, how);
       noteCliVersion(root, outcome, sys.now());
       if (outcome.exitCode === EXIT.ok)
         afterSync(root, started, outcome.attention ?? null, sys.now());
@@ -458,7 +465,7 @@ function helpOf(args: readonly string[], command: string | undefined): Outcome |
 /** Whose shell this is: the copy of this folder and the app of its environment, or what is missing. */
 async function shellContext(
   options: RunOptions,
-): Promise<{ readonly context: ShellContext; readonly copied: boolean } | Outcome> {
+): Promise<{ readonly context: ShellContext; readonly copied: CopyLead | null } | Outcome> {
   // prettier-ignore
   const root = findProjectRoot(options.cwd);
   const projectId = root === null ? null : await readProjectId(root);
@@ -472,11 +479,11 @@ async function shellContext(
   if (!stored || stored.project_id !== projectId)
     return { exitCode: EXIT.notExecuted, key: "sync_not_initialized", result: "not_initialized" };
   requireState(root);
-  const own = await resolveIdentity(root, stored);
+  const own = await resolveIdentity(root, stored, options.env);
   if (own.kind === "unreadable") return originUnreadable;
   const { checkout_ref } = own.state;
   const identity = { kind: "shell", project_id: projectId, checkout_ref, root: await realpath(root) } as const; // prettier-ignore
-  return { context: { identity, appOrigin }, copied: own.kind === "copied" };
+  return { context: { identity, appOrigin }, copied: copyLead(own) };
 }
 
 /** `remotra shell`, `remotra shell stop`, and `remotra shell serve`, the process the first one starts. */
@@ -544,7 +551,7 @@ async function init(options: RunOptions, args: readonly string[]): Promise<Outco
   };
 }
 
-async function initProject({ cwd }: RunOptions): Promise<Outcome> {
+async function initProject({ cwd, env }: RunOptions): Promise<Outcome> {
   const projectId = await readProjectId(cwd);
   if (!projectId) {
     return { exitCode: EXIT.notExecuted, key: "init_no_manifest", result: "no_manifest" };
@@ -573,10 +580,10 @@ async function initProject({ cwd }: RunOptions): Promise<Outcome> {
   }
   // the baseline of the stages the project has, once per stage, with the graph engine's semantics
   const baseline = graph.migrated ? migrationBaseline(cwd) : {};
-  const identity = await initIdentity(cwd, projectId);
+  const identity = await initIdentity(cwd, projectId, env);
   if (identity === "unreadable") return originUnreadable;
   const { checkoutRef, copied, created } = identity;
-  const changed = graph.written.length > 0 || created || copied;
+  const changed = graph.written.length > 0 || created || copied !== null;
   // the first facts, computed on the machine, without talking to the server
   const facts = collectFacts(cwd);
   return {
@@ -584,10 +591,10 @@ async function initProject({ cwd }: RunOptions): Promise<Outcome> {
     key: graph.migrated ? "init_migrated" : changed ? "init_done" : "init_unchanged",
     params: { files: facts.outlines.size },
     result: "initialized",
-    ...(copied ? { lead: { key: "checkout_copied" as const, params: {} } } : {}),
+    ...(copied ? { lead: copied } : {}),
     data: {
       checkout_ref: checkoutRef,
-      checkout_copied: copied,
+      checkout_copied: copied !== null,
       graph_created: graph.created,
       migrated: graph.migrated,
       written: graph.written,
@@ -601,36 +608,51 @@ async function initProject({ cwd }: RunOptions): Promise<Outcome> {
 async function initIdentity(
   cwd: string,
   projectId: string,
-): Promise<{ checkoutRef: string; copied: boolean; created: boolean } | "unreadable"> {
+  env: RunOptions["env"],
+): Promise<{ checkoutRef: string; copied: CopyLead | null; created: boolean } | "unreadable"> {
   const existing = await readState(cwd);
   if (!existing || existing.project_id !== projectId) {
     const state = newState(projectId, await realpath(cwd));
     await writeState(cwd, state);
-    return { checkoutRef: state.checkout_ref, copied: false, created: true };
+    return { checkoutRef: state.checkout_ref, copied: null, created: true };
   }
-  const identity = await resolveIdentity(cwd, existing);
+  const identity = await resolveIdentity(cwd, existing, env);
   if (identity.kind === "unreadable") return "unreadable";
   return {
     checkoutRef: identity.state.checkout_ref,
-    copied: identity.kind === "copied",
+    copied: copyLead(identity),
     created: false,
   };
 }
 
 /** Checks the root of the identity before the upload; without state for this project, `sync` says what is missing. */
-async function checkIdentity(cwd: string): Promise<"same" | "moved" | "copied" | "unreadable"> {
+async function checkIdentity(
+  cwd: string,
+  env: RunOptions["env"],
+): Promise<CopyLead | "unreadable" | null> {
   const projectId = await readProjectId(cwd);
   const stored = await readState(cwd);
-  if (!projectId || !stored || stored.project_id !== projectId) return "same";
-  return (await resolveIdentity(cwd, stored)).kind;
+  if (!projectId || !stored || stored.project_id !== projectId) return null;
+  const identity = await resolveIdentity(cwd, stored, env);
+  return identity.kind === "unreadable" ? "unreadable" : copyLead(identity);
 }
 
+/** The line of a folder that got another identity. */
+type CopyLead = NonNullable<Outcome["lead"]>;
+
+const copyLead = (identity: Identity): CopyLead | null =>
+  identity.kind === "copied"
+    ? { key: "checkout_copied", params: {} }
+    : identity.kind === "shared"
+      ? { key: "checkout_shared", params: { other: safe(identity.other) } }
+      : null;
+
 /** The copy line before the result line, and the signal in `--json`. */
-function withCopied<T extends Outcome>(outcome: T, copied: boolean): T {
+function withCopied<T extends Outcome>(outcome: T, copied: CopyLead | null): T {
   if (!copied) return outcome;
   return {
     ...outcome,
-    lead: { key: "checkout_copied", params: {} },
+    lead: copied,
     data: { ...outcome.data, checkout_copied: true },
   };
 }
@@ -680,9 +702,9 @@ interface WaitOptions {
 async function syncAndWait(options: RunOptions, how: WaitOptions): Promise<Outcome> {
   // the root is checked before using the identity: a copy of the folder gets its own checkout_ref and restarts the
   // facts from zero, without overwriting the original's index
-  const identity = await checkIdentity(options.cwd);
+  const identity = await checkIdentity(options.cwd, options.env);
   if (identity === "unreadable") return originUnreadable;
-  const { pending, ...sent } = withCopied(await sync(options), identity === "copied");
+  const { pending, ...sent } = withCopied(await sync(options), identity);
   if (!pending) return sent;
   if (!how.wait) return { ...sent, index: { key: "sync_index_computing", params: {} }, data: { ...sent.data, index: pending.index, index_wait: "not_waited" } }; // prettier-ignore
   const sys = systemOf(options);
@@ -751,7 +773,7 @@ async function lastSync(options: RunOptions): Promise<Outcome> {
   if (!(await initialized(cwd)))
     return { exitCode: EXIT.notExecuted, key: "sync_not_initialized", result: "not_initialized" };
   requireState(options.cwd);
-  const identity = await checkIdentity(cwd);
+  const identity = await checkIdentity(cwd, options.env);
   if (identity === "unreadable") return originUnreadable;
   const state = (await readState(cwd))!;
   const facts = collected(options);
@@ -763,9 +785,12 @@ async function lastSync(options: RunOptions): Promise<Outcome> {
 }
 
 /** The facts of the folder, or the outcome that names the path this CLI could not read. */
-function collected(options: RunOptions): PreparedFacts | Outcome {
+const collected = (options: RunOptions, profiles?: readonly LoadedProfile[]) =>
+  readOr(() => (options.collect ?? collectFacts)(options.cwd, profiles));
+
+function readOr<T>(read: () => T): T | Outcome {
   try {
-    return (options.collect ?? collectFacts)(options.cwd);
+    return read();
   } catch (error) {
     if (!(error instanceof UnreadablePath)) throw error;
     return {
@@ -777,6 +802,78 @@ function collected(options: RunOptions): PreparedFacts | Outcome {
       data: { path: error.path },
     };
   }
+}
+
+/** What came back of a request of `sync`, once the login was renewed when it had to be. */
+interface Answer {
+  readonly response: Response;
+  readonly reply: Record<string, unknown>;
+  readonly disconnected: boolean;
+  readonly unavailable: boolean;
+  readonly outdated: {
+    minimum: string;
+    update: { version: string; integrity: string } | null;
+  } | null;
+}
+
+/** A profile that is not as Remotra gave it: nothing is read by it, and nothing goes. */
+const profileUnknown = (names: readonly string[]): Outcome => {
+  const files = names.map((name) => `graph/profiles/${name}.json`);
+  return { exitCode: EXIT.notExecuted, key: "sync_profile_unknown", params: { path: safe(files[0]!) }, result: "profile_unknown", data: { profiles: files } }; // prettier-ignore
+};
+
+/** What stops the `sync` after the question about the profiles; `null` only when Remotra said that it gave every one. */
+function profilesRefusal(answer: Answer, names: readonly string[], locale: Locale): Outcome | null {
+  const { response, reply } = answer;
+  if (answer.disconnected)
+    return { exitCode: EXIT.notExecuted, key: "sync_disconnected", result: "disconnected" };
+  if (answer.unavailable) return retryLater;
+  if (answer.outdated) return outdatedOutcome(answer.outdated.minimum, answer.outdated.update);
+  if (!response.ok) {
+    // a server that does not know the question refuses it as a request it cannot read
+    const inWords = typeof reply.code === "string" && reply.code !== "request_invalid";
+    return inWords && response.status < 500 ? refusal(response, reply, locale) : retryLater;
+  }
+  const unknown = unknownIn(reply, names);
+  if (unknown === null) return retryLater;
+  return unknown.length ? profileUnknown(unknown) : null;
+}
+
+const folderRemovedUsage: Outcome = {
+  exitCode: EXIT.notExecuted,
+  key: "sync_folder_removed_usage",
+  result: "usage",
+};
+
+/** The folders after each `--folder-removed`, as the project names them; `null` when one of them has no name. */
+function foldersIn(args: readonly string[]): string[] | null {
+  const named = args.flatMap((arg, at) => (arg === "--folder-removed" ? [args[at + 1] ?? ""] : []));
+  if (named.some((one) => one === "" || one.startsWith("-"))) return null;
+  return named.map((one) => one.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, ""));
+}
+
+/**
+ * A folder where the project keeps its files is not there, and the server knows files of it: renamed, moved, or on a disk
+ * that is off, it is not the same as each of them having been deleted. Nothing goes until it is back, or until the person
+ * says that it was taken out on purpose. A folder said to be removed that is there stops the command too.
+ */
+function missingFolder(
+  { cwd, foldersRemoved = [] }: RunOptions,
+  state: LocalState,
+): Outcome | null {
+  const { roots } = readConfig(cwd);
+  const folders = [...new Set([roots.dossier, roots.codebase ?? ""].map((one) => one.replace(/^\.\//, "").replace(/\/+$/, "")))].filter((one) => one !== "" && one !== "."); // prettier-ignore
+  const about = (folder: string) => ({ folder: safe(folder), place: safe(cwd) });
+  const there = foldersRemoved.find((one) => existsSync(join(cwd, one)));
+  if (there !== undefined)
+    return { exitCode: EXIT.notExecuted, key: "sync_folder_found", params: about(there), result: "folder_found", data: { folder: there } }; // prettier-ignore
+  const known = Object.keys(knownFacts(state)?.files ?? {});
+  for (const folder of folders) {
+    const count = known.filter((path) => path.startsWith(`${folder}/`)).length;
+    if (count > 0 && !foldersRemoved.includes(folder) && !existsSync(join(cwd, folder)))
+      return { exitCode: EXIT.notExecuted, key: "sync_folder_missing", params: { ...about(folder), count }, result: "folder_missing", data: { folder, known_files: count } }; // prettier-ignore
+  }
+  return null;
 }
 
 /** The two lists of files as one, each file once. */
@@ -797,6 +894,8 @@ async function sync(options: RunOptions): Promise<Outcome & { readonly pending?:
   // the local state is written after the answer: a folder that leads outside stops the command before the upload
   requireState(cwd);
   let state: LocalState = initial;
+  const refused = missingFolder(options, initial);
+  if (refused) return refused;
   // The token stored by `remotra login` (renewed when it expires); the environment one only outside the production API.
   const sys = systemOf(options);
   const obtained = await currentToken(cwd, env, sys);
@@ -816,9 +915,61 @@ async function sync(options: RunOptions): Promise<Outcome & { readonly pending?:
     return renewalRefused[obtained.kind];
   let token = obtained.token;
 
+  const api = apiUrl(env);
+  const send = async (path: string, text: string) => {
+    const response = await fetch(new URL(path, api), {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: text,
+    });
+    return {
+      response,
+      reply: (await response.json().catch(() => ({}))) as Record<string, unknown>,
+    };
+  };
+  // Each batch: the stored token may expire on the way, so an `unauthorized` refusal renews once and sends the same
+  // batch again; without renewal, or refused again, the CLI was disconnected (the authorization revoked, the account
+  // outside `active`). The upload stays where it stopped, and the next `remotra sync`, after `remotra login`, resumes.
+  const post = async (path: string, body: unknown): Promise<Answer> => {
+    const text = JSON.stringify(body);
+    const first = await send(path, text);
+    if (first.reply.code !== "unauthorized" || !obtained.renewable)
+      return { ...first, disconnected: false, unavailable: false, outdated: null };
+    const renewed = await renewAfterRefusal(cwd, env, sys, token);
+    if (renewed.kind === "offline") throw new Error("offline");
+    if (renewed.kind === "cannot_save" || renewed.kind === "not_saved")
+      throw new RenewalRefused(renewed.kind);
+    if (renewed.kind === "unavailable")
+      return { ...first, disconnected: false, unavailable: true, outdated: null };
+    if (renewed.kind === "outdated")
+      return { ...first, disconnected: false, unavailable: false, outdated: renewed };
+    if (renewed.kind !== "token")
+      return { ...first, disconnected: true, unavailable: false, outdated: null };
+    token = renewed.token;
+    const again = await send(path, text);
+    return { ...again, disconnected: again.reply.code === "unauthorized", unavailable: false, outdated: null }; // prettier-ignore
+  };
+
+  // before any document is read: the profiles decide what goes, and only the ones Remotra gave are obeyed
+  const profiles = readOr(() => collectProfiles(cwd));
+  if ("exitCode" in profiles) return profiles;
+  const question = profilesQuestion(profiles);
+  if (question.kind === "not_ours") return profileUnknown(question.names);
+  if (question.kind === "ask") {
+    let answer: Answer;
+    try {
+      answer = await post("/v1/cli/profiles", question.body);
+    } catch (error) {
+      if (error instanceof RenewalRefused) return renewalRefused[error.kind];
+      return { exitCode: EXIT.notExecuted, key: "sync_offline", result: "offline" };
+    }
+    const stopped = profilesRefusal(answer, question.names, pickLocale(env));
+    if (stopped) return stopped;
+  }
+
   // the `_ds_graph.json` of each design system, generated before the facts
   const declarations = writeDsGraphs(cwd, readConfig(cwd).roots.dossier);
-  const facts = collected(options);
+  const facts = collected(options, profiles);
   if ("exitCode" in facts) return facts;
   const omitted = facts.omitted.map((o) => ({ path: o.path, limit: o.limit }));
   const notSent = facts.not_sent;
@@ -835,42 +986,8 @@ async function sync(options: RunOptions): Promise<Outcome & { readonly pending?:
       }
     : {};
   const misplaced = facts.not_notes ?? [];
-  const api = apiUrl(env);
-  const send = async (text: string) => {
-    const response = await fetch(new URL("/v1/facts", api), {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: text,
-    });
-    return {
-      response,
-      reply: (await response.json().catch(() => ({}))) as Record<string, unknown>,
-    };
-  };
-  // Each batch: the stored token may expire on the way, so an `unauthorized` refusal renews once and sends the same
-  // batch again; without renewal, or refused again, the CLI was disconnected (the authorization revoked, the account
-  // outside `active`). The upload stays where it stopped, and the next `remotra sync`, after `remotra login`, resumes.
-  const post = async (body: unknown) => {
-    const text = JSON.stringify(body);
-    const first = await send(text);
-    if (first.reply.code !== "unauthorized" || !obtained.renewable)
-      return { ...first, disconnected: false, unavailable: false, outdated: null };
-    const renewed = await renewAfterRefusal(cwd, env, sys, token);
-    if (renewed.kind === "offline") throw new Error("offline");
-    if (renewed.kind === "cannot_save" || renewed.kind === "not_saved")
-      throw new RenewalRefused(renewed.kind);
-    if (renewed.kind === "unavailable")
-      return { ...first, disconnected: false, unavailable: true, outdated: null };
-    if (renewed.kind === "outdated")
-      return { ...first, disconnected: false, unavailable: false, outdated: renewed };
-    if (renewed.kind !== "token")
-      return { ...first, disconnected: true, unavailable: false, outdated: null };
-    token = renewed.token;
-    const again = await send(text);
-    return { ...again, disconnected: again.reply.code === "unauthorized", unavailable: false, outdated: null }; // prettier-ignore
-  };
-
   let resumedFrom: number | null = null;
+  const marks = sentMarks(facts);
   // the agent hooks state of this copy, read once, without the network
   const hooksState = hooksStateHere(cwd, sys.now());
   // an earlier CLI, known by its format, does not write down what an upload has: what it had sent of it is what is known
@@ -888,6 +1005,8 @@ async function sync(options: RunOptions): Promise<Outcome & { readonly pending?:
       (upload.base_generation !== base ||
         upload.format !== FACTS_FORMAT ||
         Object.entries(upload.sent).some(([p, d]) => facts.outlines.get(p)?.digest !== d) ||
+        // another profile came meanwhile: what was accepted is not what goes now. An earlier CLI does not say what it was
+        Object.keys(upload.sent).some((p) => upload?.marks?.[p] !== marks[p]) ||
         upload.removed?.some((p) => facts.outlines.has(p)))
     )
       upload = null;
@@ -931,7 +1050,7 @@ async function sync(options: RunOptions): Promise<Outcome & { readonly pending?:
       let unavailable = false;
       let outdated: { minimum: string; update: { version: string; integrity: string } | null } | null = null; // prettier-ignore
       try {
-        ({ response, reply, disconnected, unavailable, outdated } = await post(body));
+        ({ response, reply, disconnected, unavailable, outdated } = await post("/v1/facts", body));
       } catch (error) {
         // the upload stays where it stopped, and the next sync resumes it
         if (!(error instanceof RenewalRefused))
@@ -1000,6 +1119,7 @@ async function sync(options: RunOptions): Promise<Outcome & { readonly pending?:
             removed: [...removed],
             ...(listsSent ? { lists: plan.lists } : {}),
             format: FACTS_FORMAT,
+            marks: Object.fromEntries(Object.keys(sent).map((p) => [p, marks[p]!])),
           },
         };
         await writeState(cwd, state);
@@ -1038,6 +1158,7 @@ async function sync(options: RunOptions): Promise<Outcome & { readonly pending?:
         facts_ref: factsRef,
         files: plan.files,
         meta: plan.meta,
+        headers: plan.headers,
         lists: plan.lists,
         links: await linksLeftOut(cwd),
         unconfirmed: undefined,

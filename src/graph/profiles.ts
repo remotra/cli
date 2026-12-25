@@ -4,6 +4,7 @@
 // expressions are Python's; those that JS does not read the same refuse the profile.
 import { aliasCode, foldKey, KEY_RE } from "./markdown.ts";
 import { canonicalJson } from "./markdown.ts";
+import { type HeaderBlock, headerBlocks } from "./header-blocks.ts";
 
 export function globRegex(pattern: string): string {
   let out = "";
@@ -108,6 +109,8 @@ export interface Profile {
   codePrefixes: [string, string][];
   lookups: [RegExp, string, string, string | null][];
   relationKeys: Set<string>;
+  /** The blocks of the header that may go, by their key. */
+  headerBlocks: ReadonlyMap<string, HeaderBlock>;
 }
 
 export class ProfileError extends Error {
@@ -201,7 +204,7 @@ export function compileProfile(raw: Record<string, unknown>, name: string): Prof
     props: (raw["props"] as Record<string, string> | undefined) ?? {}, relations,
     documents: (aliases["documents"] as Record<string, string> | undefined) ?? {},
     codePrefixes: ((aliases["code_prefixes"] as { from: string; to: string }[] | undefined) ?? []).map((i) => [i.from, i.to]),
-    lookups, relationKeys: seen,
+    lookups, relationKeys: seen, headerBlocks: headerBlocks(raw["header_blocks"]),
   }; // prettier-ignore
 }
 

@@ -17,8 +17,13 @@ export const FOLDER_LIMITS = { names: 20_000, depth: 24, links: 20 } as const;
 const FIXED: ReadonlySet<string> = new Set([FOLDER_MANIFEST, FOLDER_GRAPH, FOLDER_CLI_STATE]);
 /** As in the local reader: tools, packages and the working folder are never part of a panel. */
 const SKIPPED: ReadonlySet<string> = new Set(["node_modules", "_tools", "_work"]);
-// An image of the folder would be one more kind here, never a change of the rest.
 const DOCUMENT = /\.(md|ya?ml|json)$/i;
+/** The images a document of the folder may show. Never SVG: it may carry a script. */
+const IMAGE = /\.(png|jpe?g|gif|webp)$/i;
+/** Past this an image is not read, and its words stay in its place. */
+export const FOLDER_IMAGE_MAX = 5 * 1024 * 1024;
+export const IMAGE_TYPES = ["png", "jpeg", "gif", "webp"] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
 /**
  * The text of a passage as it was at its last review: one file each, named by its digest (`cd1:<hex>`, with `-` for `:`). Only
  * that name, exactly, is read: the folder is never listed, and nothing else under `graph/records/` is.
@@ -42,8 +47,7 @@ const isPlainName = (name: string): boolean =>
 export const entersFolder = (name: string): boolean =>
   isPlainName(name) && !SKIPPED.has(name.toLowerCase());
 
-/** Whether this path, from the root of the folder and exactly as the disk has it, is a document a panel shows. */
-export function isFolderDocument(path: string): boolean {
+function inDossier(path: string, kind: RegExp): boolean {
   const [top, ...names] = path.split("/");
   const file = names.pop();
   return (
@@ -51,8 +55,30 @@ export function isFolderDocument(path: string): boolean {
     file !== undefined &&
     names.every(entersFolder) &&
     isPlainName(file) &&
-    DOCUMENT.test(file)
+    kind.test(file)
   );
+}
+
+/** Whether this path, from the root of the folder and exactly as the disk has it, is a document a panel shows. */
+export const isFolderDocument = (path: string): boolean => inDossier(path, DOCUMENT);
+
+/** Whether this path is an image that a document may show: in the same places as a document, by the closed list. */
+export const isFolderImage = (path: string): boolean => inDossier(path, IMAGE);
+
+/** What the content of a file says it is, by its first bytes; `null` when it is none of the four. */
+export function imageTypeIn(bytes: Uint8Array): ImageType | null {
+  const starts = (at: number, ...wanted: number[]) =>
+    wanted.every((byte, index) => bytes[at + index] === byte);
+  if (starts(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "png";
+  if (starts(0, 0xff, 0xd8, 0xff)) return "jpeg";
+  if (starts(0, 0x47, 0x49, 0x46, 0x38) && (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61) return "gif"; // prettier-ignore
+  if (starts(0, 0x52, 0x49, 0x46, 0x46) && starts(8, 0x57, 0x45, 0x42, 0x50)) return "webp";
+  return null;
+}
+/** What the name of an image says it is. */
+export function imageTypeOf(path: string): ImageType | null {
+  const end = IMAGE.exec(path)?.[1]?.toLowerCase();
+  return end === "jpg" ? "jpeg" : (IMAGE_TYPES.find((type) => type === end) ?? null);
 }
 
 /** Whether this path is the kept copy of a reviewed passage. */
@@ -65,7 +91,7 @@ export function folderSnapshot(digest: string): string | null {
 
 /** Whether a panel may open this path at all. */
 export const isFolderFile = (path: string): boolean =>
-  FIXED.has(path) || isFolderDocument(path) || isFolderSnapshot(path);
+  FIXED.has(path) || isFolderDocument(path) || isFolderImage(path) || isFolderSnapshot(path);
 
 /** What a folder says of itself, besides its documents. */
 export interface FolderFacts {

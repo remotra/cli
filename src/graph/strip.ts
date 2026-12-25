@@ -26,6 +26,15 @@ export function pyRstrip(text: string): string {
   return text.slice(0, to);
 }
 
+/** The text without the line ends at its two ends, and nothing else of it: what the digest of a text or code file is made of. */
+export function withoutOuterLines(text: string): string {
+  let from = 0;
+  let to = text.length;
+  while (from < to && text.charCodeAt(from) === 0x0a) from += 1;
+  while (to > from && text.charCodeAt(to - 1) === 0x0a) to -= 1;
+  return text.slice(from, to);
+}
+
 /** The text without its tags: from a `<` with something after it to the next `>`. */
 export function withoutTags(text: string): string {
   let out = "";

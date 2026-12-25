@@ -72,6 +72,13 @@ export const MESSAGES = {
     "es-419":
       "Esta carpeta es una copia de otra copia de trabajo del proyecto: recibió una identidad propia, y sus hechos empiezan de cero. La original no cambió.",
   },
+  checkout_shared: {
+    "pt-BR":
+      "Esta pasta e {other} tinham a mesma identidade no Remotra. Esta ganhou uma própria, e os fatos dela recomeçam do zero. A outra não mudou.",
+    en: "This folder and {other} had the same identity in Remotra. This one got its own, and its facts start over. The other did not change.",
+    "es-419":
+      "Esta carpeta y {other} tenían la misma identidad en Remotra. Esta obtuvo una propia, y sus hechos comienzan de cero. La otra no cambió.",
+  },
   checkout_origin_unreadable: {
     "pt-BR":
       "Não foi possível ler a pasta de onde esta cópia de trabalho veio. Nada foi gravado. Peça ao agente para conferir as permissões da pasta original.",
@@ -281,6 +288,32 @@ export const MESSAGES = {
     en: "{path} was left out of the facts: on its own it exceeds the {limit} limit for one file. The other files went.",
     "es-419":
       "{path} quedó fuera de los hechos: por sí solo supera el límite {limit} de un archivo. Los demás archivos se enviaron.",
+  },
+  sync_profile_unknown: {
+    "pt-BR":
+      "O arquivo {path} não é o que o Remotra entregou. Nada foi enviado. Peça ao agente para chamar o init do Remotra de novo nesta pasta e gravar esse arquivo como veio.",
+    en: "The file {path} is not the one Remotra gave. Nothing was sent. Ask the agent to call Remotra's init again in this folder and to write that file as it came.",
+    "es-419":
+      "El archivo {path} no es el que entregó Remotra. No se envió nada. Pídele al agente que vuelva a llamar al init de Remotra en esta carpeta y que escriba ese archivo tal como vino.",
+  },
+  sync_folder_missing: {
+    "pt-BR":
+      "Este CLI não achou a pasta {folder} em {place}, e o Remotra já conhecia {count} arquivo(s) dela. Nada foi enviado. Se ela mudou de nome ou de lugar, ponha-a de volta e rode remotra sync de novo. Se ela foi removida de propósito, rode remotra sync --folder-removed {folder}: os arquivos dela saem do Remotra.",
+    en: "This CLI did not find the folder {folder} in {place}, and Remotra already knew {count} file(s) of it. Nothing was sent. If it was renamed or moved, put it back and run remotra sync again. If it was removed on purpose, run remotra sync --folder-removed {folder}: its files leave Remotra.",
+    "es-419":
+      "Este CLI no encontró la carpeta {folder} en {place}, y Remotra ya conocía {count} archivo(s) de ella. No se envió nada. Si cambió de nombre o de lugar, vuelve a ponerla y ejecuta remotra sync de nuevo. Si se quitó a propósito, ejecuta remotra sync --folder-removed {folder}: sus archivos salen de Remotra.",
+  },
+  sync_folder_found: {
+    "pt-BR":
+      "A pasta {folder} está em {place}. Nada foi enviado. Rode remotra sync sem --folder-removed.",
+    en: "The folder {folder} is in {place}. Nothing was sent. Run remotra sync without --folder-removed.",
+    "es-419":
+      "La carpeta {folder} está en {place}. No se envió nada. Ejecuta remotra sync sin --folder-removed.",
+  },
+  sync_folder_removed_usage: {
+    "pt-BR": "Uso: remotra sync --folder-removed <pasta>. Nada foi enviado.",
+    en: "Usage: remotra sync --folder-removed <folder>. Nothing was sent.",
+    "es-419": "Uso: remotra sync --folder-removed <carpeta>. No se envió nada.",
   },
   sync_not_sent: {
     "pt-BR":

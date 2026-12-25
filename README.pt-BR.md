@@ -2,9 +2,10 @@
 
 [English](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)
 
-O Remotra CLI (`@remotra/cli`, comando `remotra`) roda na pasta de um projeto Remotra. Ele calcula os fatos da pasta (o
-esboço de cada documento, as relações declaradas e as revisões registradas, nunca o texto) e os envia ao Remotra, para
-que o método seja servido uma unidade por vez. Ele nunca carrega o método.
+O Remotra CLI (`@remotra/cli`, comando `remotra`) roda na pasta de um projeto Remotra. Ele calcula os fatos da pasta
+(o esboço de cada documento, as relações declaradas e os links entre arquivos, com o endereço para onde cada um
+aponta, como foi escrito, e as revisões registradas, nunca o texto) e os envia ao Remotra, para que o método seja
+servido uma unidade por vez. Ele nunca carrega o método.
 
 **Você não o instala nem o roda à mão.** O seu agente de código instala a versão exata que o `init` do Remotra lhe dá,
 confere o resumo de integridade e a proveniência do npm, e o roda na pasta do projeto.
