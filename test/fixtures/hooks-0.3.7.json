@@ -1,0 +1,95 @@
+{
+  "about": "The hook files and the install record exactly as the published CLI 0.3.7 wrote them (npm @remotra/cli@0.3.7, checked against its integrity): Claude Code with every group, Codex with context, Antigravity with context and guards, OpenCode with context and turn.",
+  "files": {
+    ".claude/settings.json": "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook session_start --agent claude-code\"\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook turn_start --agent claude-code\"\n          }\n        ]\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook turn_end --agent claude-code\"\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"Write|Edit|NotebookEdit\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook before_tool --agent claude-code\",\n            \"onFailure\": \"block\"\n          }\n        ]\n      },\n      {\n        \"matcher\": \"Read|Bash\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook before_tool --agent claude-code\"\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Write|Edit|NotebookEdit|Bash\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook after_tool --agent claude-code\"\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {\n    \"deny\": [\n      \"Read(**/.env)\",\n      \"Edit(/graph/**)\"\n    ]\n  }\n}\n",
+    ".git/hooks/pre-commit": "#!/bin/sh\n# remotra-hook: written by `remotra hooks install`; `remotra hooks remove` takes it out.\ncommand -v node >/dev/null 2>&1 || exit 0\nnode -e \"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\" remotra-hook git pre-commit \"$@\"\n",
+    ".git/hooks/pre-push": "#!/bin/sh\n# remotra-hook: written by `remotra hooks install`; `remotra hooks remove` takes it out.\ncommand -v node >/dev/null 2>&1 || exit 0\nnode -e \"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\" remotra-hook git pre-push \"$@\"\n",
+    ".codex/hooks.json": "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook session_start --agent codex\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+    ".agents/hooks.json": "{\n  \"remotra-hook\": {\n    \"SessionStart\": [\n      {\n        \"type\": \"command\",\n        \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook session_start --agent antigravity\"\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"read_file|write_file|edit_file|run_command\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"node -e \\\"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\\\" remotra-hook before_tool --agent antigravity\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+    ".opencode/plugins/remotra.js": "// remotra-hook: written by `remotra hooks install`; the logic lives in the remotra CLI. Do not edit by hand.\nimport { spawn } from \"node:child_process\";\nimport { existsSync } from \"node:fs\";\nimport { delimiter, isAbsolute, join, sep } from \"node:path\";\nconst LOADER = \"try{if(process.env.REMOTRA_HOOKS==='off')process.exit(0);const f=require('node:fs'),p=require('node:path');let r=process.env.CLAUDE_PROJECT_DIR||process.cwd();for(;;){if(f.existsSync(p.join(r,'remotra.json')))break;const u=p.dirname(r);if(u===r)process.exit(0);r=u}const c=JSON.parse(f.readFileSync(p.join(r,'graph','.local','remotra-cli','launch.json'),'utf8')).cli_path;if(typeof c!=='string'||!p.isAbsolute(c)||!f.existsSync(c))process.exit(0);const q=f.realpathSync.native(r),k=f.realpathSync.native(c),w=p.relative(q,k);if(!w.startsWith('..')&&!p.isAbsolute(w))process.exit(0);const a=process.argv.slice(1);if(a[0]!=='remotra-hook')process.exit(0);process.env.REMOTRA_HOOK_ROOT=r;process.argv=[process.argv[0],k,'hook'].concat(a.slice(1));import(require('node:url').pathToFileURL(k).href).catch(()=>process.exit(0))}catch(e){process.exit(0)}\";\nconst NODE = (dir) => (process.env.PATH ?? process.env.Path ?? \"\").split(delimiter).map((entry) => entry.replaceAll('\"', \"\")).filter((entry) => (process.platform === \"win32\" ? /^([A-Za-z]:|\\\\\\\\)/.test(entry) : true) && isAbsolute(entry) && !(entry + sep).startsWith(dir + sep)).map((entry) => join(entry, process.platform === \"win32\" ? \"node.exe\" : \"node\")).find((file) => existsSync(file));\nconst call = (dir, event, payload) => new Promise((done) => {\n  try {\n    const child = spawn(NODE(dir) ?? \"\", [\"-e\", LOADER, \"remotra-hook\", event, \"--agent\", \"opencode\"], { cwd: dir, stdio: [\"pipe\", \"pipe\", \"ignore\"] });\n    let out = \"\";\n    child.stdout.on(\"data\", (chunk) => (out += chunk));\n    child.on(\"error\", () => done(null));\n    child.on(\"close\", () => { try { done(out ? JSON.parse(out) : null); } catch { done(null); } });\n    child.stdin.end(JSON.stringify({ ...payload, directory: dir }));\n  } catch { done(null); }\n});\nexport default {\n  id: \"remotra-hook\",\n  async setup(ctx) {\n    const dir = ctx.location?.directory ?? process.cwd();\n    const put = async (sessionID, key, value) => { try { if (value) await ctx.session.instructions.entry.put({ sessionID, key, value }); } catch {} };\n    const started = new Set();\n    const turned = new Set();\n    ctx.session.hook(\"prompt\", async (event) => {\n      try {\n        if (!started.has(event.sessionID)) { started.add(event.sessionID); await put(event.sessionID, \"remotra-session\", (await call(dir, \"session_start\", { sessionID: event.sessionID }))?.context); }\n        { const text = (await call(dir, \"turn_start\", { sessionID: event.sessionID }))?.context; if (text) { turned.add(event.sessionID); await put(event.sessionID, \"remotra-turn\", text); } else if (turned.delete(event.sessionID)) await ctx.session.instructions.entry.put({ sessionID: event.sessionID, key: \"remotra-turn\", value: \"\" }); }\n      } catch {}\n    });\n    ctx.session.hook(\"compaction\", async (event) => { try { await put(event.sessionID, \"remotra-session\", (await call(dir, \"after_compaction\", { sessionID: event.sessionID }))?.context); } catch {} });\n  },\n};\n",
+    ".opencode/opencode.json": "{}\n"
+  },
+  "record": {
+    "agents": [
+      {
+        "agent": "claude-code",
+        "groups": ["context", "turn", "sync", "guards"],
+        "files": [
+          {
+            "path": ".claude/settings.json",
+            "created": true,
+            "before_sha256": null,
+            "before_content": null,
+            "after_sha256": "df32658d25d48178ffeaded51f6c2008963300633b8742b2a156049694b4a490"
+          }
+        ]
+      },
+      {
+        "agent": "git",
+        "groups": ["git"],
+        "files": [
+          {
+            "path": ".git/hooks/pre-commit",
+            "created": true,
+            "before_sha256": null,
+            "before_content": null,
+            "after_sha256": "3da954513280df66e61e5cac5fe084fb90c8f99a6c497e7207d7d2011c15e2e4"
+          },
+          {
+            "path": ".git/hooks/pre-push",
+            "created": true,
+            "before_sha256": null,
+            "before_content": null,
+            "after_sha256": "b4e65faa2b745365ab7ba1c330f0ecd8f803308eafaea0d4fed458b2dbe27f7c"
+          }
+        ]
+      },
+      {
+        "agent": "codex",
+        "groups": ["context"],
+        "files": [
+          {
+            "path": ".codex/hooks.json",
+            "created": true,
+            "before_sha256": null,
+            "before_content": null,
+            "after_sha256": "8f10c09f9d7b8362da03cff79782d089dbc2c1d113bd1953cdc617a5387fe9b4"
+          }
+        ]
+      },
+      {
+        "agent": "antigravity",
+        "groups": ["context", "guards"],
+        "files": [
+          {
+            "path": ".agents/hooks.json",
+            "created": true,
+            "before_sha256": null,
+            "before_content": null,
+            "after_sha256": "cc36c76c0c5d0c5f3b8c3aceee165111cbf71181032abd5e06064a9a34c9dda1"
+          }
+        ]
+      },
+      {
+        "agent": "opencode",
+        "groups": ["context", "turn"],
+        "files": [
+          {
+            "path": ".opencode/plugins/remotra.js",
+            "created": true,
+            "before_sha256": null,
+            "before_content": null,
+            "after_sha256": "bb02804ec98f0ceb51a265daf248111f46f901e10642f3a716311d06b7a8984f"
+          },
+          {
+            "path": ".opencode/opencode.json",
+            "created": true,
+            "before_sha256": null,
+            "before_content": null,
+            "after_sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+          }
+        ]
+      }
+    ]
+  }
+}

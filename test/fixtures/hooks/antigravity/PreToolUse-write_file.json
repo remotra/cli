@@ -1,0 +1,19 @@
+{
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "/work/project",
+  "hookEventName": "PreToolUse",
+  "lastUserInput": "Edit b.txt replacing ok with fine using the edit tool, then run the shell command: ls. Reply done.",
+  "modelName": "gemini-4-hydrogen-high",
+  "stepIdx": 4,
+  "toolCall": {
+    "args": {
+      "Content": "ok",
+      "Overwrite": true,
+      "Path": "/work/project/b.txt"
+    },
+    "id": "call_0000000000000000005",
+    "name": "write_file"
+  },
+  "transcriptPath": "/home/user/.agent/transcript.jsonl",
+  "workspacePaths": ["/work/project"]
+}

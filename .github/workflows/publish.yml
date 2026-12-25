@@ -1,0 +1,221 @@
+# The publication of the Remotra CLI to npm, through trusted publishing (OIDC), with provenance and no stored token.
+# This repository is a mirror of Remotra's private repository: the `vX.Y.Z` tag arrives through the release script,
+# which has already checked the full CI, the allowlist and the scan. Here we repeat what can be repeated on our own,
+# and the publishing job runs in the `npm` environment, which proceeds only with the approval of whoever publishes.
+# Actions pinned by commit SHA only.
+name: publish
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A tag a publicar de novo (a mesma; nenhuma tag é reescrita)
+        required: true
+      dry_run:
+        description: Ensaio sem efeito (npm publish --dry-run)
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  NODE_BUILD: "26.13.1"
+
+jobs:
+  build:
+    name: Build, testes e os portões repetidos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.gates.outputs.version }}
+      bootstrap: ${{ steps.gates.outputs.bootstrap }}
+      sha256: ${{ steps.gates.outputs.sha256 }}
+      integrity: ${{ steps.pack.outputs.integrity }}
+    steps:
+      # A repeat by workflow_dispatch runs on the tag itself: the second phase only reads runs whose ref is the tag
+      - name: O disparo manual roda sobre a própria tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_NAME" != "$INPUT_TAG" ]; then
+            echo "o disparo roda em $REF_NAME, e não na tag $INPUT_TAG: a segunda fase não o veria."
+            echo "repita com: gh workflow run publish.yml --repo remotra/cli --ref $INPUT_TAG -f tag=$INPUT_TAG -f dry_run=false"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_BUILD }}
+          package-manager-cache: false
+      - name: pnpm 12.25.1 (versão exata, sem script de instalação)
+        run: |
+          npm install --global --ignore-scripts pnpm@12.25.1
+          test "$(pnpm --version)" = 12.25.1
+      - name: Instalação pelo lockfile congelado
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Os portões repetidos (a tag, a lista, os mapas, os segredos e o SHA-256 da tag anotada)
+        id: gates
+        run: node scripts/release-gates.ts "$TAG"
+      - name: Testes no Node do build
+        run: node_modules/.bin/vitest run
+      - name: O pacote, os avisos e a SBOM
+        id: pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          pnpm pack --json --pack-destination "$RUNNER_TEMP/pack" | node scripts/check-pack.ts
+          tarball="$(ls "$RUNNER_TEMP"/pack/*.tgz)"
+          echo "integrity=sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)" >> "$GITHUB_OUTPUT"
+          node scripts/notices.ts check
+          node scripts/notices.ts sbom > "$RUNNER_TEMP/pack/sbom.cdx.json"
+          sha256sum dist/remotra.mjs > "$RUNNER_TEMP/pack/remotra.mjs.sha256"
+      - name: O texto do release, da entrada da versão no CHANGELOG.md
+        run: |
+          mkdir -p "$RUNNER_TEMP/notes"
+          node scripts/release-gates.ts --notes "$TAG" > "$RUNNER_TEMP/notes/notes.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/pack
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes
+          if-no-files-found: error
+
+  lines:
+    name: Testes no Node ${{ matrix.node }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        node: ["22", "24", "26"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_BUILD }}
+          package-manager-cache: false
+      - name: pnpm 12.25.1 e o build no Node do build
+        run: |
+          npm install --global --ignore-scripts pnpm@12.25.1
+          pnpm install --frozen-lockfile
+          pnpm build
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Testes
+        run: node node_modules/vitest/vitest.mjs run
+      - name: A linha do Node 20 (só no 22)
+        if: matrix.node == '22'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "20"
+          package-manager-cache: false
+      - name: O Node 20 diz a mínima e não faz mais nada
+        if: matrix.node == '22'
+        run: |
+          set +e
+          output="$(node dist/remotra.mjs --version)"
+          code=$?
+          set -e
+          echo "$output"
+          test "$code" = 2
+          echo "$output" | grep -q "precisa do Node 22\|needs Node 22\|necesita Node 22"
+
+  release:
+    name: O release do GitHub (os arquivos e a SBOM)
+    needs: [build, lines]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: notes
+      - name: Cria o release com a entrada do changelog, o tarball, o SHA-256 e a SBOM
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          printf '\nSHA-256 of dist/remotra.mjs: %s\n' "$SHA256" >> notes/notes.md
+          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --title "$TAG" \
+            --notes-file notes/notes.md
+
+  publish:
+    name: A publicação no npm (OIDC, com proveniência)
+    needs: [build, lines, release]
+    if: always() && needs.build.result == 'success' && needs.lines.result == 'success' && needs.build.outputs.bootstrap != 'true' && (github.event_name == 'workflow_dispatch' || needs.release.result == 'success')
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_BUILD }}
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: O npm do Node fixado é 11.5.1 ou mais novo (a publicação confiável pede)
+        run: |
+          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$(npm --version)"
+      - name: Publica o tarball do build (ou o ensaio, sem efeito)
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          tarball="$(ls ./release/*.tgz)"
+          integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+          published="$(npm view "@remotra/cli@$VERSION" dist.integrity 2>/dev/null || true)"
+          if [ -n "$published" ]; then
+            if [ "$published" = "$integrity" ]; then echo "já publicada com o mesmo resumo: nada a fazer"; exit 0; fi
+            echo "a versão $VERSION já está no registro com outro resumo"; exit 1
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            npm publish "$tarball" --provenance --access public --dry-run
+          else
+            npm publish "$tarball" --provenance --access public
+          fi
+
+  verify:
+    name: A instalação conferida da versão publicada
+    needs: [build, publish]
+    if: needs.publish.result == 'success' && github.event.inputs.dry_run != 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify.yml
+    with:
+      version: ${{ needs.build.outputs.version }}
+      integrity: ${{ needs.build.outputs.integrity }}
+      tag: ${{ github.event.inputs.tag || github.ref_name }}

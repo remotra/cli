@@ -1,0 +1,8 @@
+# The guards against a tampered package, the same as the private repository's: a minimum age of 7 days (in minutes), no
+# downgrade of a package's trust, no subdependency from an exotic source and no install scripts.
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true
+allowBuilds:
+  esbuild: true

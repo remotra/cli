@@ -1,0 +1,23 @@
+{
+  "sessionID": "ses_00000000000000000000000015",
+  "agent": "build",
+  "action": "edit",
+  "resources": ["b.txt"],
+  "metadata": {
+    "files": [
+      {
+        "file": "b.txt",
+        "patch": "Index: b.txt\n===================================================================\n--- b.txt\n+++ b.txt\n@@ -0,0 +1,1 @@\n+ok\n",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0
+      }
+    ]
+  },
+  "source": {
+    "type": "tool",
+    "messageID": "msg_00000000000000000000000016",
+    "id": "call_00_000000000000000000000017"
+  },
+  "effect": "allow"
+}

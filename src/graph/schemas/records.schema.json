@@ -1,0 +1,779 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remotra:graph/records.schema.json",
+  "title": "Registros duráveis em graph/records",
+  "$defs": {
+    "operationIntent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "operation", "payload_digest", "updates", "result"],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "operation": {
+          "enum": ["bindings", "reconcile"]
+        },
+        "payload_digest": {
+          "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/sha256"
+        },
+        "updates": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["expected", "record"],
+            "properties": {
+              "expected": {
+                "type": ["string", "null"]
+              },
+              "record": {
+                "$ref": "#/$defs/attachment"
+              }
+            }
+          }
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["expected", "value"],
+          "properties": {
+            "expected": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "remotra:graph/project.schema.json"
+            }
+          }
+        },
+        "checks": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "exists"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "exists": {
+                "type": "boolean"
+              },
+              "raw_sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": ["object", "array"]
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "contentDigest": {
+      "type": "string",
+      "pattern": "^cd1:[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 40
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["idempotency_key", "payload_digest"],
+      "properties": {
+        "idempotency_key": {
+          "$ref": "remotra:graph/payload.schema.json#/$defs/idempotencyKey"
+        },
+        "payload_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "reason"],
+      "properties": {
+        "origin": {
+          "enum": ["agent_asserted", "operator_declared"]
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "attachmentMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/nodeKind"
+        },
+        "authority": {
+          "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/authority"
+        },
+        "lifecycle": {
+          "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/lifecycle"
+        },
+        "relations": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/relation"
+          }
+        },
+        "props": {
+          "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/props"
+        },
+        "issue": {
+          "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/issue"
+        }
+      }
+    },
+    "attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "artifact",
+        "metadata",
+        "provenance",
+        "receipt",
+        "revision",
+        "recorded_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "artifact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "path"],
+          "properties": {
+            "id": {
+              "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/artifactId"
+            },
+            "path": {
+              "oneOf": [
+                {
+                  "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/relpath"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "metadata": {
+          "$ref": "#/$defs/attachmentMetadata"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "receipt": {
+          "$ref": "#/$defs/receipt"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "digestRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "digest"],
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "digest": {
+          "$ref": "#/$defs/contentDigest"
+        }
+      }
+    },
+    "normalizedDigest": {
+      "type": "string",
+      "pattern": "^cd2:[0-9a-f]{64}$"
+    },
+    "reviewEnd": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "digest", "snapshot"],
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "digest": {
+          "$ref": "#/$defs/contentDigest"
+        },
+        "snapshot": {
+          "type": "boolean"
+        },
+        "normalized_digest": {
+          "$ref": "#/$defs/normalizedDigest"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": ["schema_version"],
+      "properties": {
+        "schema_version": {
+          "enum": [1, 2, 3]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "schema_version": {
+                "const": 1
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/reviewV1"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "schema_version": {
+                "const": 2
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/reviewV2"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "schema_version": {
+                "const": 3
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/reviewV3"
+          }
+        }
+      ]
+    },
+    "reviewV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "edge_id",
+        "definition_digest",
+        "source",
+        "target",
+        "context",
+        "digest_algorithm",
+        "extraction_profile",
+        "actor",
+        "reason",
+        "receipt",
+        "revision",
+        "recorded_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "edge_id": {
+          "$ref": "#/$defs/sha256"
+        },
+        "definition_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source": {
+          "$ref": "#/$defs/digestRef"
+        },
+        "target": {
+          "$ref": "#/$defs/digestRef"
+        },
+        "context": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/digestRef"
+          }
+        },
+        "digest_algorithm": {
+          "const": "cd1"
+        },
+        "extraction_profile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "actor": {
+          "$ref": "remotra:graph/payload.schema.json#/$defs/actor"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "evidence_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "receipt": {
+          "$ref": "#/$defs/receipt"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "reviewV2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "edge_id",
+        "definition_digest",
+        "source",
+        "target",
+        "context",
+        "digest_algorithm",
+        "basis",
+        "previous_record_digest",
+        "extraction_profile",
+        "actor",
+        "reason",
+        "receipt",
+        "revision",
+        "recorded_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "edge_id": {
+          "$ref": "#/$defs/sha256"
+        },
+        "definition_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source": {
+          "$ref": "#/$defs/reviewEnd"
+        },
+        "target": {
+          "$ref": "#/$defs/reviewEnd"
+        },
+        "context": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/digestRef"
+          }
+        },
+        "digest_algorithm": {
+          "const": "cd1"
+        },
+        "normalization": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"
+        },
+        "basis": {
+          "enum": ["full", "diff"]
+        },
+        "previous_record_digest": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "extraction_profile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "actor": {
+          "$ref": "remotra:graph/payload.schema.json#/$defs/actor"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "evidence_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "receipt": {
+          "$ref": "#/$defs/receipt"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "source": {
+                    "required": ["normalized_digest"]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "target": {
+                    "required": ["normalized_digest"]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": ["normalization"]
+          },
+          "else": {
+            "not": {
+              "required": ["normalization"]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "basis": {
+                "const": "diff"
+              }
+            },
+            "required": ["basis"]
+          },
+          "then": {
+            "properties": {
+              "previous_record_digest": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "linkDigest": {
+      "type": "string",
+      "pattern": "^cdl:[0-9a-f]{64}$"
+    },
+    "reviewEndV3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "digest", "snapshot"],
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "digest": {
+          "$ref": "#/$defs/contentDigest"
+        },
+        "snapshot": {
+          "type": "boolean"
+        },
+        "snapshot_reason": {
+          "enum": ["erased"]
+        },
+        "normalized_digest": {
+          "$ref": "#/$defs/normalizedDigest"
+        },
+        "link_normalized_digest": {
+          "$ref": "#/$defs/linkDigest"
+        }
+      }
+    },
+    "reviewV3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "edge_id",
+        "definition_digest",
+        "source",
+        "target",
+        "context",
+        "digest_algorithm",
+        "basis",
+        "previous_record_digest",
+        "extraction_profile",
+        "actor",
+        "reason",
+        "receipt",
+        "revision",
+        "recorded_at",
+        "declared_by"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "edge_id": {
+          "$ref": "#/$defs/sha256"
+        },
+        "definition_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source": {
+          "$ref": "#/$defs/reviewEndV3"
+        },
+        "target": {
+          "$ref": "#/$defs/reviewEndV3"
+        },
+        "context": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/digestRef"
+          }
+        },
+        "digest_algorithm": {
+          "const": "cd1"
+        },
+        "normalization": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"
+        },
+        "basis": {
+          "enum": ["full", "diff", "baseline", "carried"]
+        },
+        "previous_record_digest": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "extraction_profile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "actor": {
+          "$ref": "remotra:graph/payload.schema.json#/$defs/actor"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "evidence_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "receipt": {
+          "$ref": "#/$defs/receipt"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "declared_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "carried_from": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["edge_id", "record_digest", "operation"],
+          "properties": {
+            "edge_id": {
+              "$ref": "#/$defs/sha256"
+            },
+            "record_digest": {
+              "$ref": "#/$defs/sha256"
+            },
+            "operation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "source": {
+                    "required": ["normalized_digest"]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "target": {
+                    "required": ["normalized_digest"]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": ["normalization"]
+          },
+          "else": {
+            "not": {
+              "required": ["normalization"]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "basis": {
+                "const": "diff"
+              }
+            },
+            "required": ["basis"]
+          },
+          "then": {
+            "properties": {
+              "previous_record_digest": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "basis": {
+                "const": "carried"
+              }
+            },
+            "required": ["basis"]
+          },
+          "then": {
+            "required": ["carried_from"]
+          },
+          "else": {
+            "not": {
+              "required": ["carried_from"]
+            }
+          }
+        }
+      ]
+    },
+    "operationRecord": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "schema_version",
+        "operation",
+        "idempotency_key",
+        "payload_digest",
+        "recorded_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "operation": {
+          "enum": ["split", "readdress", "baseline", "snapshot_erase", "migrate_records"]
+        },
+        "idempotency_key": {
+          "$ref": "remotra:graph/payload.schema.json#/$defs/idempotencyKey"
+        },
+        "payload_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "actor": {
+          "$ref": "remotra:graph/payload.schema.json#/$defs/actor"
+        },
+        "stage": {
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sha256"
+          }
+        },
+        "digests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/contentDigest"
+          }
+        },
+        "address": {
+          "type": "string"
+        },
+        "node_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

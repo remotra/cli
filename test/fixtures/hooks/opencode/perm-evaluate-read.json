@@ -1,0 +1,12 @@
+{
+  "sessionID": "ses_00000000000000000000000015",
+  "agent": "build",
+  "action": "read",
+  "resources": ["a.txt"],
+  "source": {
+    "type": "tool",
+    "messageID": "msg_00000000000000000000000018",
+    "id": "call_00_000000000000000000000019"
+  },
+  "effect": "allow"
+}

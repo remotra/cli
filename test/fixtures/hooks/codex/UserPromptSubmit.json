@@ -1,0 +1,10 @@
+{
+  "session_id": "00000000-0000-7000-8000-000000000011",
+  "turn_id": "00000000-0000-7000-8000-000000000012",
+  "transcript_path": "/home/user/.agent/transcript.jsonl",
+  "cwd": "/work/project",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "gpt-6-luna",
+  "permission_mode": "default",
+  "prompt": "Read a.txt, then create d.txt containing ok using apply_patch, then run ls. Reply done."
+}

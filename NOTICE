@@ -1,0 +1,13 @@
+Remotra CLI
+Copyright 2026 PARAJO, LLC
+
+The Remotra CLI is licensed under the Remotra CLI License (see LICENSE). It is
+not open source: you may read and use it, and you may not sell, redistribute or
+modify it. What you build with it is yours, and you may sell it. Versions up to
+and including 0.3.7 were published under the Apache License 2.0 and stay under
+it.
+"Remotra" is a name of PARAJO, LLC; the license does not grant permission to
+use it (section 7 of the license).
+
+The libraries embedded in the built file are listed, with their licenses,
+in THIRD-PARTY-NOTICES.

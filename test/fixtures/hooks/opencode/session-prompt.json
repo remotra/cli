@@ -1,0 +1,9 @@
+{
+  "sessionID": "ses_00000000000000000000000015",
+  "messageID": "msg_00000000000000000000000022",
+  "prompt": {
+    "text": "Read a.txt, then create b.txt containing ok using the write tool, then run the shell command ls. Reply done.",
+    "files": []
+  },
+  "delivery": "steer"
+}

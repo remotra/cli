@@ -1,0 +1,9 @@
+{
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "/work/project",
+  "hookEventName": "SessionStart",
+  "lastUserInput": "Edit b.txt replacing ok with fine using the edit tool, then run the shell command: ls. Reply done.",
+  "modelName": "gemini-4-hydrogen-high",
+  "transcriptPath": "/home/user/.agent/transcript.jsonl",
+  "workspacePaths": ["/work/project"]
+}

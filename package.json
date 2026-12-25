@@ -1,0 +1,40 @@
+{
+  "name": "@remotra/cli",
+  "version": "1.0.0",
+  "description": "The Remotra CLI: computes the facts of a Remotra project folder and sends them to Remotra.",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/remotra/cli.git"
+  },
+  "type": "module",
+  "bin": {
+    "remotra": "dist/remotra.mjs"
+  },
+  "files": [
+    "dist/remotra.mjs",
+    "CHANGELOG.md",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.25.1",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "js-yaml": "5.5.0",
+    "markdown-it": "15.0.3",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "4.1.12"
+  }
+}

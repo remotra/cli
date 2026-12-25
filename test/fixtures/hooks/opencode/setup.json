@@ -1,0 +1,61 @@
+{
+  "location": {
+    "directory": "/work/project",
+    "project": {
+      "id": "0000000000000000000000000000000000000023",
+      "directory": "/work/project",
+      "canonical": "/work/project"
+    }
+  },
+  "keys": [
+    "app",
+    "location",
+    "options",
+    "agent",
+    "aisdk",
+    "command",
+    "credential",
+    "event",
+    "experimental",
+    "generate",
+    "model",
+    "provider",
+    "integration",
+    "mcp",
+    "permission",
+    "plugin",
+    "reference",
+    "rpc",
+    "skill",
+    "storage",
+    "tool",
+    "vcs",
+    "websearch",
+    "worktree",
+    "session",
+    "shell"
+  ],
+  "session": [
+    "hook",
+    "list",
+    "create",
+    "get",
+    "remove",
+    "switchAgent",
+    "switchModel",
+    "prompt",
+    "generate",
+    "command",
+    "compact",
+    "synthetic",
+    "interrupt",
+    "update",
+    "move",
+    "wait",
+    "context",
+    "instructions"
+  ],
+  "node": "26.3.0",
+  "bun": "1.4.4",
+  "spawn": "ok"
+}

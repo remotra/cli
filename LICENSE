@@ -1,0 +1,328 @@
+Remotra CLI License 1.0
+
+Copyright (c) 2026 PARAJO, LLC. All rights reserved, except for what this
+license allows.
+
+What you build is yours, and you may sell it. The CLI is ours: you may use it
+and read its code, and you may not sell it, pass it on, change it or make
+another product out of it. This is not an open source license.
+
+1. What this license covers
+
+"The CLI" is the Remotra CLI, version 1.0.0 and any later version that carries
+this license: the program, its source code and its documentation, in the npm
+package @remotra/cli and in the repository github.com/remotra/cli. "We" are
+PARAJO, LLC. "You" are the person or the company that uses the CLI.
+
+By installing or using the CLI, yourself or through an AI agent, you accept
+this license.
+
+This license is about the CLI only. It gives no right to the Remotra service or
+to its method, which the Remotra Terms of Use cover.
+
+2. What you may do
+
+Free of charge, with a Remotra plan, on the free trial or without either, you
+may:
+
+- install and run the CLI for your projects, commercial or not, including
+  products you sell and work you do for clients;
+- do so on as many computers as you need, including rented servers and
+  continuous integration (CI);
+- let your staff, your contractors and your AI agents do all of this for you;
+- keep backup copies, and copies in private caches, package proxies and images
+  that serve only you;
+- read and study the code, test the CLI on your own computers to check its
+  security, and tell us or anyone else about a flaw, quoting the parts of the
+  code the report needs.
+
+3. What is yours, and you may sell
+
+What you build is yours: the application, the design system and the project's
+whole folder, with the documents, the development documents, the code, the
+tests, the records in graph/, remotra.json and AGENTS.md. This includes the
+files the CLI creates or writes there, and any text of ours in them. You may
+use, change, publish, hand over and sell all of it, together or in parts, for
+ever, with or without a plan. We claim no right over it and no payment for it.
+The only files of ours that travel with it are those of section 4.
+
+Whoever receives your project from you becomes its owner and needs no license
+from you for the CLI. They may keep what they received running without the CLI,
+or install the CLI themselves, under this license, and go on with a Remotra
+account of their own. The CLI is not part of what you sell.
+
+4. The files of ours that go with a design system
+
+A design system may carry two files of ours, kit-shell.js and kit-shell.css,
+which draw its screens. Those screens load a control bar from Remotra's
+address. You, and whoever receives the design system from you, may, for ever,
+free of charge, with or without a Remotra account:
+
+- use the files and the bar to see, review and build that design system;
+- adjust the bar where the screens are declared: choose its items, add controls
+  of your own, or turn it off;
+- pass the two files on, unchanged, as part of the design system, also when you
+  sell it.
+
+You may not use them in another product or apart from a design system, change
+their code, copy the bar or serve it from another address, or remove, hide or
+replace the Remotra symbol where the bar shows. If a version of the bar has a
+fault that harms whoever opens it, we may take that version off the air. The
+screens still open without it.
+
+5. What you may not do
+
+Without our written permission, you may not:
+
+- sell, rent, lend or sublicense the CLI, or offer it to others as a product or
+  a service;
+- pass on or publish copies of the CLI, including in a package, an image or a
+  mirror offered to others;
+- change the CLI, or publish a changed version of it. Choosing the options the
+  CLI offers, and editing the files it writes in your project, is not changing
+  it;
+- use parts of the CLI in another product, whether copied, translated to
+  another programming language or rewritten, by hand or by an AI;
+- make, out of the CLI, a product that competes with Remotra: from its code or,
+  as far as the law allows, from what you learn by taking it apart;
+- use the CLI to get around the limits, the access controls or the protections
+  of the Remotra service;
+- remove or hide its copyright and license notices.
+
+Ideas are free. You may build a product of your own, even one that does things
+similar to Remotra, with your own ideas and work, without drawing on the CLI.
+
+6. What the law keeps for you
+
+This license does not take away any right that the law does not let a license
+take away, such as those on backup copies, quotation, fair use, studying a
+program, decompiling it to make another program work with it, and consumer
+protection.
+
+GitHub's terms let its users view and fork a public repository inside GitHub.
+This license does not limit that, and a fork gives no other right.
+
+7. The name
+
+This license gives no right to the Remotra name, logo or brand. You may use the
+name to say, truthfully, that you use the CLI or that something works with it.
+
+8. Third-party libraries
+
+The libraries inside the CLI keep their own licenses, listed in
+THIRD-PARTY-NOTICES. Nothing here limits the rights those licenses give you.
+
+9. Other versions
+
+Versions up to and including 0.3.7 were published under the Apache License 2.0
+and stay under it.
+
+Each version keeps the license it came with. A new license never changes the
+rights you have over a version already published.
+
+10. What you send us
+
+If you send us a suggestion, a report or a piece of code for the CLI, you keep
+your rights over it, and you let us use, change and publish it in the CLI, free
+of charge and for ever.
+
+11. If you break this license
+
+We tell you in writing, and you have 30 days to stop and put it right. If you
+do, the license goes on. If you do not, or if you break it again, it ends and
+you must stop using the CLI.
+
+We cannot end it for any other reason: the end of a plan or of an account does
+not end it. What is yours under section 3 stays yours in every case, and so
+does the use of the files of section 4 in the design systems that already have
+them.
+
+12. Warranty and liability
+
+If you use the CLI with the Remotra service, the Terms of Use say what we
+answer for, and this license takes nothing away from that.
+
+In every other case, and only as far as the law allows, the CLI comes as it is,
+without warranty of any kind, and we are not liable for damage that comes from
+using it. This does not limit any right of a consumer.
+
+13. Law and languages
+
+The laws of the United States and of the State of Wyoming apply. If you are not
+a consumer, the courts are the state and federal courts in Cheyenne, Wyoming.
+If you are a consumer, you keep the protection that the law of your country
+does not let a contract remove, and you may go to court where you live.
+
+If the versions of this license in different languages do not say the same, the
+one more favorable to you applies.
+
+To ask for permission: contact@parajo.co
+
+
+-------------------------------------------------------------------------------
+Em português
+-------------------------------------------------------------------------------
+
+Licença do Remotra CLI 1.0
+
+Copyright (c) 2026 PARAJO, LLC. Todos os direitos reservados, salvo o que esta
+licença permite.
+
+O que você constrói é seu, e você pode vender. O CLI é nosso: você pode usá-lo
+e ler o código dele, e não pode vendê-lo, repassá-lo, modificá-lo nem fazer
+outro produto a partir dele. Esta não é uma licença de código aberto.
+
+1. O que esta licença cobre
+
+«O CLI» é o Remotra CLI, na versão 1.0.0 e em toda versão posterior que traga
+esta licença: o programa, o código-fonte e a documentação, no pacote
+@remotra/cli do npm e no repositório github.com/remotra/cli. «Nós» é a PARAJO,
+LLC. «Você» é a pessoa ou a empresa que usa o CLI.
+
+Ao instalar ou usar o CLI, por você mesmo ou por um agente de IA, você aceita
+esta licença.
+
+Esta licença trata só do CLI. Ela não dá nenhum direito sobre o serviço Remotra
+nem sobre o método, que ficam nos Termos de Uso do Remotra.
+
+2. O que você pode fazer
+
+De graça, com um plano do Remotra, no teste grátis ou sem nenhum dos dois, você
+pode:
+
+- instalar e rodar o CLI nos seus projetos, comerciais ou não, inclusive em
+  produtos que você vende e em trabalhos para clientes;
+- fazer isso em quantos computadores precisar, inclusive servidores alugados e
+  integração contínua (CI);
+- deixar que os seus funcionários, os seus prestadores e os seus agentes de IA
+  façam tudo isso por você;
+- guardar cópias de segurança, e cópias em caches, intermediários de pacotes e
+  imagens privados que sirvam só a você;
+- ler e estudar o código, testar o CLI nos seus computadores para conferir a
+  segurança dele, e contar uma falha a nós ou a qualquer pessoa, citando os
+  trechos do código de que o relato precisa.
+
+3. O que é seu, e você pode vender
+
+O que você constrói é seu: o aplicativo, o design system e a pasta inteira do
+projeto, com os documentos, os documentos do desenvolvimento, o código, os
+testes, os registros de graph/, o remotra.json e o AGENTS.md. Isso inclui os
+arquivos que o CLI cria ou grava ali, e qualquer texto nosso que esteja neles.
+Você pode usar, modificar, publicar, entregar e vender tudo isso, junto ou em
+partes, para sempre, com ou sem plano. Não reclamamos nenhum direito nem
+pagamento. Os únicos arquivos nossos que vão junto são os da seção 4.
+
+Quem recebe o seu projeto passa a ser o dono e não precisa de nenhuma licença
+sua para o CLI. Essa pessoa pode manter o que recebeu funcionando sem o CLI, ou
+instalar ela mesma o CLI, sob esta licença, e continuar com uma conta própria
+do Remotra. O CLI não faz parte do que você vende.
+
+4. Os arquivos nossos que vão com um design system
+
+Um design system pode levar dois arquivos nossos, kit-shell.js e kit-shell.css,
+que desenham as telas dele. Essas telas carregam uma barra de controles do
+endereço do Remotra. Você, e quem receber o design system de você, podem, para
+sempre, de graça, com ou sem conta do Remotra:
+
+- usar os arquivos e a barra para ver, revisar e construir esse design system;
+- ajustar a barra na declaração das telas: escolher os itens, acrescentar
+  controles seus ou desligá-la;
+- passar os dois arquivos adiante, sem mudança, como parte do design system,
+  também quando você o vende.
+
+Você não pode usá-los noutro produto nem separados de um design system, mudar o
+código deles, copiar a barra ou servi-la de outro endereço, nem tirar, esconder
+ou trocar o símbolo do Remotra onde a barra aparece. Se uma versão da barra
+tiver uma falha que faça mal a quem a abre, podemos tirá-la do ar. As telas
+continuam abrindo sem ela.
+
+5. O que você não pode fazer
+
+Sem a nossa permissão por escrito, você não pode:
+
+- vender, alugar, emprestar ou sublicenciar o CLI, nem oferecê-lo a outros como
+  produto ou serviço;
+- repassar ou publicar cópias do CLI, inclusive num pacote, numa imagem ou num
+  espelho oferecido a outros;
+- modificar o CLI, nem publicar uma versão modificada. Escolher as opções que o
+  CLI oferece, e editar os arquivos que ele grava no seu projeto, não é
+  modificá-lo;
+- usar partes do CLI noutro produto, copiadas, traduzidas para outra linguagem
+  de programação ou reescritas, à mão ou por uma IA;
+- fazer, a partir do CLI, um produto que concorra com o Remotra: do código dele
+  ou, até onde a lei permitir, do que você aprender ao desmontá-lo;
+- usar o CLI para contornar os limites, os controles de acesso ou as proteções
+  do serviço Remotra;
+- tirar ou esconder os avisos de direitos e de licença dele.
+
+As ideias são livres. Você pode construir um produto seu, mesmo um que faça
+coisas parecidas com as do Remotra, com as suas ideias e o seu trabalho, sem se
+apoiar no CLI.
+
+6. O que a lei garante a você
+
+Esta licença não tira nenhum direito que a lei não deixa uma licença tirar,
+como os de cópia de segurança, citação, uso justo (fair use), estudo de um
+programa, descompilação para fazer outro programa funcionar com ele e proteção
+do consumidor.
+
+Os termos do GitHub deixam os usuários dele ver um repositório público e fazer
+uma cópia (fork) dentro do GitHub. Esta licença não limita isso, e a cópia não
+dá nenhum outro direito.
+
+7. O nome
+
+Esta licença não dá nenhum direito sobre o nome, o logo ou a marca Remotra.
+Você pode usar o nome para dizer, com verdade, que usa o CLI ou que algo
+funciona com ele.
+
+8. Bibliotecas de terceiros
+
+As bibliotecas que vão dentro do CLI mantêm as licenças delas, listadas em
+THIRD-PARTY-NOTICES. Nada aqui limita os direitos que essas licenças dão a
+você.
+
+9. Outras versões
+
+As versões até a 0.3.7, inclusive, foram publicadas sob a Apache License 2.0 e
+continuam sob ela.
+
+Cada versão fica com a licença com que saiu. Uma licença nova nunca muda os
+direitos que você tem sobre uma versão já publicada.
+
+10. O que você nos mandar
+
+Se você nos mandar uma sugestão, um relato ou um trecho de código para o CLI,
+os seus direitos sobre ele continuam seus, e você nos deixa usá-lo, modificá-lo
+e publicá-lo no CLI, de graça e para sempre.
+
+11. Se você descumprir esta licença
+
+Nós avisamos por escrito, e você tem 30 dias para parar e corrigir. Se
+corrigir, a licença continua. Se não corrigir, ou se descumprir de novo, ela
+acaba e você precisa parar de usar o CLI.
+
+Não podemos encerrá-la por nenhum outro motivo: o fim de um plano ou de uma
+conta não a encerra. O que é seu pela seção 3 continua seu em qualquer caso, e
+continua também o uso dos arquivos da seção 4 nos design systems que já os têm.
+
+12. Garantia e responsabilidade
+
+Se você usa o CLI com o serviço Remotra, os Termos de Uso dizem pelo que
+respondemos, e esta licença não tira nada disso.
+
+Em qualquer outro caso, e só até onde a lei permitir, o CLI é entregue como
+está, sem garantia de nenhum tipo, e não respondemos por danos que venham do
+uso dele. Isto não limita nenhum direito do consumidor.
+
+13. Lei e idiomas
+
+Vale a lei dos Estados Unidos e do estado de Wyoming. Se você não é consumidor,
+o foro é o dos tribunais estaduais e federais de Cheyenne, Wyoming. Se você é
+consumidor, fica com a proteção que a lei do seu país não deixa um contrato
+tirar, e pode propor ação onde mora.
+
+Se as versões desta licença em idiomas diferentes não disserem o mesmo, vale a
+mais favorável a você.
+
+Para pedir permissão: contact@parajo.co

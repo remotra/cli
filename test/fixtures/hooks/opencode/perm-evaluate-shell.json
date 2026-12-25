@@ -1,0 +1,12 @@
+{
+  "sessionID": "ses_00000000000000000000000015",
+  "agent": "build",
+  "action": "shell",
+  "resources": ["ls"],
+  "source": {
+    "type": "tool",
+    "messageID": "msg_00000000000000000000000020",
+    "id": "call_00_000000000000000000000021"
+  },
+  "effect": "allow"
+}

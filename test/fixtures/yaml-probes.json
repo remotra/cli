@@ -1,0 +1,94 @@
+{
+  "booleano yes/no/on/off": {
+    "yaml": "a: yes\nb: No\nc: on\nd: OFF\ne: y",
+    "json": "{\"a\":true,\"b\":false,\"c\":true,\"d\":false,\"e\":\"y\"}"
+  },
+  "booleano true/false": {
+    "yaml": "a: true\nb: False",
+    "json": "{\"a\":true,\"b\":false}"
+  },
+  "nulo ~ e vazio": {
+    "yaml": "a: ~\nb:\nc: null",
+    "json": "{\"a\":null,\"b\":null,\"c\":null}"
+  },
+  "octal 010 e 0o10": {
+    "yaml": "a: 010\nb: 0o10\nc: 0x1A",
+    "json": "{\"a\":8,\"b\":\"0o10\",\"c\":26}"
+  },
+  "sexagesimal 1:20": {
+    "yaml": "a: 1:20\nb: 190:20:30",
+    "json": "{\"a\":80,\"b\":685230}"
+  },
+  "número com _": {
+    "yaml": "a: 1_000\nb: 1.5e3\nc: .5\nd: +1",
+    "json": "{\"a\":1000,\"b\":\"1.5e3\",\"c\":0.5,\"d\":1}"
+  },
+  "infinito e NaN": {
+    "yaml": "a: .inf\nb: -.Inf\nc: .nan",
+    "json": "{\"a\":Infinity,\"b\":-Infinity,\"c\":NaN}"
+  },
+  "data": {
+    "yaml": "a: 2026-12-09",
+    "json": "{\"a\":\"2026-12-09\"}"
+  },
+  "data e hora": {
+    "yaml": "a: 2026-12-09 10:00:00\nb: 2026-12-09T10:00:00Z\nc: 2026-12-09T10:00:00-03:00",
+    "json": "{\"a\":\"2026-12-09T10:00:00\",\"b\":\"2026-12-09T10:00:00+00:00\",\"c\":\"2026-12-09T10:00:00-03:00\"}"
+  },
+  "chave duplicada": {
+    "yaml": "a: 1\na: 2",
+    "error": "yaml_invalid"
+  },
+  "alias": {
+    "yaml": "a: &x 1\nb: *x",
+    "error": "yaml_invalid"
+  },
+  "merge <<": {
+    "yaml": "base: {a: 1}\nc:\n  <<: {a: 2}\n  b: 3",
+    "error": "yaml_invalid"
+  },
+  "chave não texto": {
+    "yaml": "1: um\ntrue: sim\n2026-12-09: data",
+    "error": "yaml_invalid"
+  },
+  "binário": {
+    "yaml": "a: !!binary aGVsbG8=",
+    "error": "engine_type_error"
+  },
+  "tag desconhecida": {
+    "yaml": "a: !custom x",
+    "error": "yaml_invalid"
+  },
+  "set": {
+    "yaml": "a: !!set {x, y}",
+    "error": "engine_type_error"
+  },
+  "texto com dois-pontos": {
+    "yaml": "a: 'x: y'\nb: x:y",
+    "json": "{\"a\":\"x: y\",\"b\":\"x:y\"}"
+  },
+  "bloco literal": {
+    "yaml": "a: |\n  linha 1\n  linha 2\nb: >\n  dobra\n  aqui",
+    "json": "{\"a\":\"linha 1\\nlinha 2\\n\",\"b\":\"dobra aqui\"}"
+  },
+  "documento só escalar": {
+    "yaml": "texto solto",
+    "json": "\"texto solto\""
+  },
+  "lista na raiz": {
+    "yaml": "- a\n- b",
+    "json": "[\"a\",\"b\"]"
+  },
+  "fluxo": {
+    "yaml": "a: [x, 'y', {b: 1}]",
+    "json": "{\"a\":[\"x\",\"y\",{\"b\":1}]}"
+  },
+  "chave = ": {
+    "yaml": "a: =",
+    "error": "yaml_invalid"
+  },
+  "unicode": {
+    "yaml": "título: Decisão",
+    "json": "{\"título\":\"Decisão\"}"
+  }
+}

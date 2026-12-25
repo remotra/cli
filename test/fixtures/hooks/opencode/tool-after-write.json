@@ -1,0 +1,13 @@
+{
+  "tool": "write",
+  "codemode": false,
+  "sessionID": "ses_00000000000000000000000015",
+  "agent": "build",
+  "messageID": "msg_00000000000000000000000016",
+  "id": "call_00_000000000000000000000017",
+  "input": {
+    "path": "/work/project/b.txt",
+    "content": "ok\n"
+  },
+  "status": "completed"
+}

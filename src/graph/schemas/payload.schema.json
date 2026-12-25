@@ -1,0 +1,454 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remotra:graph/payload.schema.json",
+  "title": "Payloads de escrita aceitos pela CLI",
+  "$defs": {
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "contentDigest": {
+      "type": "string",
+      "pattern": "^cd1:[0-9a-f]{64}$"
+    },
+    "relpath": {
+      "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/relpath"
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name"],
+      "properties": {
+        "kind": {
+          "enum": ["agent", "operator"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "put_attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_version",
+        "operation",
+        "idempotency_key",
+        "expected_record_digest",
+        "artifact",
+        "metadata",
+        "provenance"
+      ],
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "put_attachment"
+        },
+        "idempotency_key": {
+          "$ref": "#/$defs/idempotencyKey"
+        },
+        "expected_record_digest": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artifact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "id": {
+              "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/artifactId"
+            },
+            "path": {
+              "$ref": "#/$defs/relpath"
+            }
+          }
+        },
+        "metadata": {
+          "$ref": "remotra:graph/records.schema.json#/$defs/attachmentMetadata"
+        },
+        "provenance": {
+          "$ref": "remotra:graph/records.schema.json#/$defs/provenance"
+        }
+      }
+    },
+    "delete_attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_version",
+        "operation",
+        "idempotency_key",
+        "expected_record_digest",
+        "artifact",
+        "provenance"
+      ],
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "delete_attachment"
+        },
+        "idempotency_key": {
+          "$ref": "#/$defs/idempotencyKey"
+        },
+        "expected_record_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "artifact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/artifactId"
+            }
+          }
+        },
+        "provenance": {
+          "$ref": "remotra:graph/records.schema.json#/$defs/provenance"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_version",
+        "operation",
+        "idempotency_key",
+        "edge_id",
+        "expected",
+        "expected_record_digest",
+        "actor",
+        "reason"
+      ],
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "review"
+        },
+        "idempotency_key": {
+          "$ref": "#/$defs/idempotencyKey"
+        },
+        "edge_id": {
+          "$ref": "#/$defs/sha256"
+        },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["definition_digest", "source_digest", "target_digest"],
+          "properties": {
+            "definition_digest": {
+              "$ref": "#/$defs/sha256"
+            },
+            "source_digest": {
+              "$ref": "#/$defs/contentDigest"
+            },
+            "target_digest": {
+              "$ref": "#/$defs/contentDigest"
+            },
+            "context_digest": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "expected_record_digest": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "evidence_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "basis": {
+          "enum": ["full", "diff"]
+        }
+      }
+    },
+    "reconcileOperation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "from", "to"],
+          "properties": {
+            "op": {
+              "const": "move"
+            },
+            "from": {
+              "$ref": "#/$defs/relpath"
+            },
+            "to": {
+              "$ref": "#/$defs/relpath"
+            },
+            "expected_raw_sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "from", "to"],
+          "properties": {
+            "op": {
+              "const": "copy"
+            },
+            "from": {
+              "$ref": "#/$defs/relpath"
+            },
+            "to": {
+              "$ref": "#/$defs/relpath"
+            },
+            "new_id": {
+              "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/artifactId"
+            },
+            "link_origin": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "path"],
+          "properties": {
+            "op": {
+              "const": "delete"
+            },
+            "path": {
+              "$ref": "#/$defs/relpath"
+            }
+          }
+        }
+      ]
+    },
+    "reconcile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api_version", "operation", "idempotency_key", "operations", "provenance"],
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "reconcile"
+        },
+        "idempotency_key": {
+          "$ref": "#/$defs/idempotencyKey"
+        },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/reconcileOperation"
+          }
+        },
+        "provenance": {
+          "$ref": "remotra:graph/records.schema.json#/$defs/provenance"
+        }
+      }
+    },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_version",
+        "operation",
+        "idempotency_key",
+        "expected_config_digest",
+        "changes"
+      ],
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "bindings"
+        },
+        "idempotency_key": {
+          "$ref": "#/$defs/idempotencyKey"
+        },
+        "expected_config_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "changes": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "roots": {
+              "$ref": "remotra:graph/project.schema.json#/$defs/projectV1/properties/roots"
+            },
+            "methodology_path": {
+              "$ref": "remotra:graph/project.schema.json#/$defs/projectV1/properties/methodology_path"
+            },
+            "entrypoints": {
+              "$ref": "remotra:graph/project.schema.json#/$defs/projectV1/properties/entrypoints"
+            },
+            "profiles": {
+              "$ref": "remotra:graph/project.schema.json#/$defs/projectV1/properties/profiles"
+            },
+            "frontmatter_profiles": {
+              "$ref": "remotra:graph/project.schema.json#/$defs/projectV1/properties/frontmatter_profiles"
+            },
+            "config_templates": {
+              "$ref": "remotra:graph/project.schema.json#/$defs/projectV1/properties/config_templates"
+            },
+            "auxiliary": {
+              "$ref": "remotra:graph/project.schema.json#/$defs/projectV1/properties/auxiliary"
+            },
+            "exclusions": {
+              "$ref": "remotra:graph/project.schema.json#/$defs/projectV1/properties/exclusions"
+            }
+          }
+        },
+        "path_map": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to"],
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/relpath"
+              },
+              "to": {
+                "$ref": "#/$defs/relpath"
+              }
+            }
+          }
+        }
+      }
+    },
+    "readdress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "idempotency_key", "changes"],
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "readdress"
+        },
+        "idempotency_key": {
+          "$ref": "#/$defs/idempotencyKey"
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["declared_by", "key", "from", "to"],
+            "properties": {
+              "declared_by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "from": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  {
+                    "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/target"
+                  }
+                ]
+              },
+              "to": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  {
+                    "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/target"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        }
+      }
+    },
+    "split": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "idempotency_key", "document_id", "before"],
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "split"
+        },
+        "idempotency_key": {
+          "$ref": "#/$defs/idempotencyKey"
+        },
+        "document_id": {
+          "$ref": "remotra:graph/graph-metadata.schema.json#/$defs/artifactId"
+        },
+        "before": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        }
+      }
+    }
+  }
+}

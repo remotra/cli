@@ -1,0 +1,12 @@
+{
+  "tool": "shell",
+  "codemode": false,
+  "sessionID": "ses_00000000000000000000000015",
+  "agent": "build",
+  "messageID": "msg_00000000000000000000000020",
+  "id": "call_00_000000000000000000000021",
+  "input": {
+    "command": "ls"
+  },
+  "status": "completed"
+}
